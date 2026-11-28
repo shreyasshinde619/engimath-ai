@@ -9,7 +9,9 @@ const state = {
   language: 'English',
   voiceGender: 'Female',
   autoSpeak: true,
-  selectedImageFile: null,
+  selectedFile: null,
+  fileType: null, // 'image' or 'pdf'
+  pdfExtractedText: '',
   isSolving: false
 };
 
@@ -527,36 +529,76 @@ function logout() {
 }
 
 // ----------------------------------------------------
-// Image Scanner & File Upload
+// Image & PDF Scanner & File Upload
 // ----------------------------------------------------
 function triggerImageUpload() {
   document.getElementById('image-file-input').click();
 }
 
-function handleImageSelection(e) {
+async function handleImageSelection(e) {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
 
-  state.selectedImageFile = file;
+  state.selectedFile = file;
+  state.pdfExtractedText = '';
 
   const previewTray = document.getElementById('image-preview-tray');
   const previewImg = document.getElementById('preview-img');
+  const previewPdfIcon = document.getElementById('preview-pdf-icon');
   const filenameEl = document.getElementById('preview-filename');
 
-  filenameEl.textContent = file.name;
-  const reader = new FileReader();
-  reader.onload = (event) => {
-    previewImg.src = event.target.result;
+  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+  state.fileType = isPdf ? 'pdf' : 'image';
+
+  if (isPdf) {
+    previewImg.style.display = 'none';
+    if (previewPdfIcon) previewPdfIcon.classList.remove('hidden');
+    filenameEl.textContent = `${file.name} (Extracting PDF text...)`;
     previewTray.classList.remove('hidden');
-  };
-  reader.readAsDataURL(file);
+
+    // Extract text from PDF using PDF.js
+    if (window.pdfjsLib) {
+      try {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let extracted = '';
+        for (let i = 1; i <= Math.min(pdf.numPages, 10); i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          extracted += content.items.map(it => it.str).join(' ') + '\n';
+        }
+        state.pdfExtractedText = extracted.trim();
+        filenameEl.textContent = `${file.name} (${pdf.numPages} pg - Text ready)`;
+      } catch (pdfErr) {
+        console.warn('PDF text parse warning:', pdfErr);
+        filenameEl.textContent = `${file.name} (PDF ready)`;
+      }
+    } else {
+      filenameEl.textContent = `${file.name} (PDF ready)`;
+    }
+  } else {
+    if (previewPdfIcon) previewPdfIcon.classList.add('hidden');
+    previewImg.style.display = 'block';
+    filenameEl.textContent = file.name;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      previewImg.src = event.target.result;
+      previewTray.classList.remove('hidden');
+    };
+    reader.readAsDataURL(file);
+  }
 }
 
 function clearSelectedImage() {
-  state.selectedImageFile = null;
+  state.selectedFile = null;
+  state.fileType = null;
+  state.pdfExtractedText = '';
   document.getElementById('image-file-input').value = '';
   document.getElementById('image-preview-tray').classList.add('hidden');
   document.getElementById('preview-img').src = '';
+  const previewPdfIcon = document.getElementById('preview-pdf-icon');
+  if (previewPdfIcon) previewPdfIcon.classList.add('hidden');
 }
 
 // ----------------------------------------------------
@@ -581,15 +623,19 @@ async function handleChatSubmit(e) {
 
   const inputEl = document.getElementById('chat-input');
   const prompt = inputEl.value.trim();
-  const imageFile = state.selectedImageFile;
+  const uploadedFile = state.selectedFile;
+  const pdfText = state.pdfExtractedText;
 
-  if (!prompt && !imageFile) {
-    alert('Please type a math problem or upload an image.');
+  if (!prompt && !uploadedFile && !pdfText) {
+    alert('Please enter a math question, or upload an image or PDF assignment.');
     return;
   }
 
+  // Combine textual prompt with PDF extracted content if available
+  const fullPromptText = prompt + (pdfText ? `\n[From Uploaded PDF Assignment]:\n${pdfText}` : '');
+
   // Render User Message immediately
-  appendUserMessage(prompt, imageFile);
+  appendUserMessage(prompt, uploadedFile, state.fileType);
   inputEl.value = '';
 
   // Render Loading AI Message
@@ -600,8 +646,8 @@ async function handleChatSubmit(e) {
 
   try {
     const formData = new FormData();
-    if (prompt) formData.append('prompt', prompt);
-    if (imageFile) formData.append('image', imageFile);
+    if (fullPromptText) formData.append('prompt', fullPromptText);
+    if (uploadedFile) formData.append('image', uploadedFile);
     formData.append('year', state.selectedYear);
     formData.append('topic', state.selectedTopic);
     formData.append('language', state.language);
@@ -640,7 +686,8 @@ async function handleChatSubmit(e) {
   } catch (err) {
     console.warn('Backend solve error (using client-side solver engine):', err);
     // Client-side fallback engine for static hosting (GitHub Pages)
-    const clientSolution = generateClientMathSolution(prompt, state.selectedYear, state.selectedTopic, state.language);
+    const effectivePrompt = prompt || (pdfText ? pdfText.slice(0, 300) : uploadedFile ? uploadedFile.name : state.selectedTopic);
+    const clientSolution = generateClientMathSolution(effectivePrompt, state.selectedYear, state.selectedTopic, state.language);
     updateAiMessage(loadingMsgId, clientSolution);
 
     const autoSpeak = document.getElementById('auto-speak-toggle').checked;
@@ -654,20 +701,32 @@ async function handleChatSubmit(e) {
   }
 }
 
-function appendUserMessage(text, imageFile) {
+function appendUserMessage(text, file, fileType) {
   const container = document.getElementById('messages-container');
   const row = document.createElement('div');
   row.className = 'message-row user';
 
-  let imageHtml = '';
-  if (imageFile) {
-    const url = URL.createObjectURL(imageFile);
-    imageHtml = `<img src="${url}" class="user-attached-img" alt="Uploaded Math Problem" />`;
+  let attachmentHtml = '';
+  if (file) {
+    if (fileType === 'pdf') {
+      attachmentHtml = `
+        <div style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); padding: 8px 12px; border-radius: 6px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; font-size: 0.85rem;">
+          <span style="font-size: 1.2rem;">📄</span>
+          <div>
+            <strong>${escapeHtml(file.name)}</strong>
+            <div style="font-size: 0.72rem; color: #fca5a5;">PDF Assignment (${(file.size / 1024).toFixed(1)} KB)</div>
+          </div>
+        </div>
+      `;
+    } else {
+      const url = URL.createObjectURL(file);
+      attachmentHtml = `<img src="${url}" class="user-attached-img" alt="Uploaded Math Problem" />`;
+    }
   }
 
   row.innerHTML = `
     <div class="message-card">
-      ${imageHtml}
+      ${attachmentHtml}
       ${text ? `<div>${escapeHtml(text)}</div>` : ''}
     </div>
     <div class="message-avatar">👤</div>
@@ -725,14 +784,70 @@ function updateAiMessage(msgId, data) {
         <div class="speech-summary-content">
           <strong>Audio Explanation:</strong> ${escapeHtml(spokenSummary)}
         </div>
+      </div>
+    ` : ''}
+
+    <div class="action-btn-row">
+      ${spokenSummary ? `
         <button class="replay-audio-btn" onclick="speakText('${escapeForAttr(spokenSummary)}', '${state.language}', '${state.voiceGender}')">
           🔊 Play Voice
         </button>
-      </div>
-    ` : ''}
+      ` : ''}
+      <button class="pdf-export-btn" onclick="exportSolutionAsPdf('${msgId}', '${escapeForAttr(detectedProblem || 'Solution')}')">
+        📥 Download Solution (PDF)
+      </button>
+    </div>
   `;
 
   scrollChatToBottom();
+}
+
+function exportSolutionAsPdf(msgId, problemTitle) {
+  const row = document.getElementById(msgId);
+  if (!row) return;
+
+  const card = row.querySelector('.message-card');
+  const solutionBody = card.querySelector('.solution-body') ? card.querySelector('.solution-body').innerHTML : card.innerHTML;
+  const problemBox = card.querySelector('.problem-detected-box') ? card.querySelector('.problem-detected-box').innerHTML : '';
+
+  const exportElement = document.createElement('div');
+  exportElement.style.padding = '24px';
+  exportElement.style.fontFamily = 'Arial, sans-serif';
+  exportElement.style.color = '#111827';
+  exportElement.style.backgroundColor = '#ffffff';
+
+  exportElement.innerHTML = `
+    <div style="border-bottom: 2px solid #4f46e5; padding-bottom: 12px; margin-bottom: 20px;">
+      <h1 style="color: #4f46e5; margin: 0; font-size: 24px;">EngiMath AI &bull; Engineering Mathematics Tutor</h1>
+      <p style="color: #6b7280; margin: 4px 0 0; font-size: 13px;">Year: ${escapeHtml(state.selectedYear)} &bull; Topic: ${escapeHtml(state.selectedTopic)} &bull; Date: ${new Date().toLocaleDateString()}</p>
+    </div>
+    ${problemBox ? `<div style="background: #f3f4f6; padding: 12px; border-left: 4px solid #4f46e5; border-radius: 4px; margin-bottom: 20px; font-size: 14px;">${problemBox}</div>` : ''}
+    <div style="line-height: 1.6; font-size: 15px;">
+      ${solutionBody}
+    </div>
+    <div style="margin-top: 30px; border-top: 1px solid #e5e7eb; padding-top: 10px; font-size: 11px; color: #9ca3af; text-align: center;">
+      Generated by EngiMath AI Tutor (https://shreyasshinde619.github.io/engimath-ai/)
+    </div>
+  `;
+
+  if (window.html2pdf) {
+    const filename = `EngiMath-Solution-${(problemTitle || 'Math').replace(/[^a-zA-Z0-9]/g, '_').slice(0, 24)}.pdf`;
+    const opt = {
+      margin: [10, 10, 10, 10],
+      filename: filename,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, logging: false },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+    window.html2pdf().set(opt).from(exportElement).save();
+  } else {
+    // Print fallback
+    const printWindow = window.open('', '_blank');
+    printWindow.document.write(`<html><head><title>EngiMath Solution</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"></head><body>${exportElement.innerHTML}</body></html>`);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
+  }
 }
 
 function escapeForAttr(text) {
@@ -797,7 +912,9 @@ function renderHistoricalSession(item) {
 
   // Append AI message
   const aiRow = document.createElement('div');
+  const histMsgId = `hist-msg-${item.id || Date.now()}`;
   aiRow.className = 'message-row ai';
+  aiRow.id = histMsgId;
   aiRow.innerHTML = `
     <div class="message-avatar ai">∑</div>
     <div class="message-card">
@@ -809,11 +926,18 @@ function renderHistoricalSession(item) {
           <div class="speech-summary-content">
             <strong>Audio Explanation:</strong> ${escapeHtml(item.spoken_summary)}
           </div>
+        </div>
+      ` : ''}
+      <div class="action-btn-row">
+        ${item.spoken_summary ? `
           <button class="replay-audio-btn" onclick="speakText('${escapeForAttr(item.spoken_summary)}', '${item.language || state.language}', '${state.voiceGender}')">
             🔊 Play Voice
           </button>
-        </div>
-      ` : ''}
+        ` : ''}
+        <button class="pdf-export-btn" onclick="exportSolutionAsPdf('${histMsgId}', '${escapeForAttr(item.user_prompt || 'Solution')}')">
+          📥 Download Solution (PDF)
+        </button>
+      </div>
     </div>
   `;
   container.appendChild(aiRow);

@@ -19,10 +19,10 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'engimath_jwt_secret_dev_key';
 
-// Multer memory storage for image math uploads
+// Multer memory storage for image and PDF math uploads
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 } // 10MB limit
+  limits: { fileSize: 20 * 1024 * 1024 } // 20MB limit
 });
 
 // Middleware
@@ -310,25 +310,26 @@ app.post('/api/chat/solve', authenticateToken, upload.single('image'), async (re
     const year = req.body.year || req.user.year || '1st Year';
     const language = req.body.language || 'English'; // English, Hindi, or Marathi
     const topic = req.body.topic || 'Engineering Mathematics';
-    const hasImage = !!req.file;
+    const hasFile = !!req.file;
 
-    if (!prompt && !hasImage) {
-      return res.status(400).json({ error: 'Please enter a math question or upload an image.' });
+    if (!prompt && !hasFile) {
+      return res.status(400).json({ error: 'Please enter a math question or upload an image / PDF assignment.' });
     }
 
     // Fallback if GEMINI_API_KEY is not configured
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+      const isPdf = req.file && req.file.mimetype === 'application/pdf';
       const mockResult = {
-        detectedProblem: prompt || (hasImage ? '[Image Problem detected: Engineering Mathematics Question]' : 'Engineering Mathematics Problem'),
-        solutionMarkdown: `### ⚠️ Gemini API Key Not Configured\n\nTo solve this mathematical problem with live AI, please add your Google Gemini API key to the \`.env\` file:\n\`\`\`bash\nGEMINI_API_KEY=AIzaSy...\n\`\`\`\n\n#### Sample Demonstration for ${topic} (${year}):\nLet's consider the standard differential equation:\n$$\\frac{d^2 y}{dx^2} + 4y = 0$$\n\n**Step 1:** Form the auxiliary characteristic equation:\n$$m^2 + 4 = 0 \\implies m = \\pm 2i$$\n\n**Step 2:** The roots are purely imaginary with $\\alpha = 0, \\beta = 2$.\n\n**Step 3:** The general solution is given by:\n$$y(x) = C_1 \\cos(2x) + C_2 \\sin(2x)$$\n\nWhere $C_1$ and $C_2$ are arbitrary constants determined by boundary conditions.`,
+        detectedProblem: prompt || (isPdf ? '[PDF Assignment Upload: Engineering Mathematics Questions]' : (hasFile ? '[Image Problem detected: Engineering Mathematics Question]' : 'Engineering Mathematics Problem')),
+        solutionMarkdown: `### ⚠️ Gemini API Key Not Configured\n\nTo solve uploaded image or PDF assignments with live AI, please add your Google Gemini API key to the \`.env\` file:\n\`\`\`bash\nGEMINI_API_KEY=AIzaSy...\n\`\`\`\n\n#### Sample Demonstration for ${topic} (${year}):\nLet's consider the standard differential equation:\n$$\\frac{d^2 y}{dx^2} + 4y = 0$$\n\n**Step 1:** Form the auxiliary characteristic equation:\n$$m^2 + 4 = 0 \\implies m = \\pm 2i$$\n\n**Step 2:** The roots are purely imaginary with $\\alpha = 0, \\beta = 2$.\n\n**Step 3:** The general solution is given by:\n$$y(x) = C_1 \\cos(2x) + C_2 \\sin(2x)$$\n\nWhere $C_1$ and $C_2$ are arbitrary constants determined by boundary conditions.`,
         spokenSummary: `Please configure your Gemini API Key in the environment file to enable live AI solutions. In this demonstration, the differential equation yields harmonic cosine and sine waves.`
       };
 
       db.prepare(`
         INSERT INTO chat_history (user_id, year, language, user_prompt, has_image, ai_solution, spoken_summary)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(req.user.id, year, language, prompt || '[Image Upload]', hasImage ? 1 : 0, mockResult.solutionMarkdown, mockResult.spokenSummary);
+      `).run(req.user.id, year, language, prompt || (isPdf ? '[PDF Assignment]' : '[Image Upload]'), hasFile ? 1 : 0, mockResult.solutionMarkdown, mockResult.spokenSummary);
 
       return res.json({ success: true, ...mockResult });
     }
@@ -345,7 +346,7 @@ Topic: ${topic}
 Target Language: ${language} (English, Hindi, or Marathi)
 
 CRITICAL INSTRUCTIONS:
-1. Multimodal & OCR: If an image is provided, carefully examine handwritten or textbook formulas, transcribing the exact math problem into 'detectedProblem'.
+1. Multimodal & OCR: If an image or PDF assignment is provided, carefully examine handwritten formulas, textbook problems, or question papers, transcribing the exact math problem into 'detectedProblem'.
 2. Language Guidelines:
    - If language is 'Hindi', explain concepts, steps, and reasoning in Hindi (Devanagari script: उदा. "समीकरण सोडवण्यासाठी..."), keeping core standard mathematical symbols/names and LaTeX intact.
    - If language is 'Marathi', explain concepts, steps, and reasoning in Marathi (Devanagari script: उदा. "पायरी १: दिलेले समीकरण..."), keeping core mathematical formulas in LaTeX.
@@ -368,11 +369,11 @@ CRITICAL INSTRUCTIONS:
 
     const contents = [];
 
-    // Multimodal image part
-    if (hasImage) {
+    // Multimodal file part (Image or PDF)
+    if (hasFile) {
       contents.push({
         inlineData: {
-          mimeType: req.file.mimetype,
+          mimeType: req.file.mimetype || 'application/pdf',
           data: req.file.buffer.toString('base64')
         }
       });
@@ -381,7 +382,7 @@ CRITICAL INSTRUCTIONS:
     // User textual prompt
     const userText = prompt
       ? `Student Query: ${prompt}\nEngineering Year: ${year}\nTopic: ${topic}\nPlease provide the solution according to the required JSON schema.`
-      : `Please inspect the image, transcribe the engineering mathematics problem, and provide a full step-by-step solution in ${language} according to the JSON schema.`;
+      : `Please inspect the uploaded document/image, transcribe the engineering mathematics problem, and provide a full step-by-step solution in ${language} according to the JSON schema.`;
 
     contents.push({ text: userText });
 

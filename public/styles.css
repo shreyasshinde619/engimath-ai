@@ -752,11 +752,69 @@ body {
   background: var(--accent);
   border: none;
   color: #fff;
-  padding: 4px 8px;
+  padding: 6px 10px;
   border-radius: var(--radius-sm);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 500;
   cursor: pointer;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 0.2s;
+}
+
+.replay-audio-btn:hover {
+  background: var(--accent-hover);
+}
+
+.pdf-export-btn {
+  background: #059669;
+  border: none;
+  color: #fff;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.2s;
+}
+
+.pdf-export-btn:hover {
+  background: #047857;
+  transform: translateY(-1px);
+}
+
+.action-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--card-border);
+}
+
+.preview-pdf-icon {
+  width: 52px;
+  height: 52px;
+  background: #dc2626;
+  color: #fff;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.preview-pdf-icon.hidden {
+  display: none;
 }
 
 /* ---------------- KATEX & MARKDOWN STYLING ---------------- */

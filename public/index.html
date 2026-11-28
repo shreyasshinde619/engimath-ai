@@ -22,6 +22,10 @@
   <!-- KaTeX and Marked.js -->
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <!-- PDF.js for parsing student uploaded PDFs -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- html2pdf.js for exporting solutions to PDF -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
   <!-- AUTH MODAL CONTAINER (Shown when not logged in) -->
@@ -226,26 +230,27 @@
 
       <!-- INPUT BAR / SCANNER TRAY -->
       <div class="input-tray-wrapper">
-        <!-- Image Preview Tray -->
+        <!-- File Preview Tray (Image or PDF) -->
         <div id="image-preview-tray" class="image-preview-tray hidden">
           <div class="preview-card">
             <img id="preview-img" src="" alt="Math problem upload preview">
-            <button class="preview-remove-btn" title="Remove image" onclick="clearSelectedImage()">✕</button>
+            <div id="preview-pdf-icon" class="preview-pdf-icon hidden">📄 PDF</div>
+            <button class="preview-remove-btn" title="Remove file" onclick="clearSelectedImage()">✕</button>
           </div>
           <span class="preview-filename" id="preview-filename">problem.png</span>
         </div>
 
         <form class="input-form" id="chat-form" onsubmit="handleChatSubmit(event)">
-          <!-- Hidden file input for camera/gallery upload -->
-          <input type="file" id="image-file-input" accept="image/*" class="file-hidden" onchange="handleImageSelection(event)">
+          <!-- Hidden file input for camera, image, or PDF assignment upload -->
+          <input type="file" id="image-file-input" accept="image/*,application/pdf,.pdf" class="file-hidden" onchange="handleImageSelection(event)">
 
-          <button type="button" class="tool-btn icon-btn" title="Scan or Upload Math Image" onclick="triggerImageUpload()">
-            📷
+          <button type="button" class="tool-btn icon-btn" title="Upload Math Image or PDF Assignment (📷 / 📄)" onclick="triggerImageUpload()">
+            📷 / 📄
           </button>
 
           <textarea 
             id="chat-input" 
-            placeholder="Type your engineering math problem or question here... (e.g. Find Laplace transform of e^(3t)*cos(4t))"
+            placeholder="Type your engineering math question or upload an image/PDF assignment..."
             rows="1"
             onkeydown="handleTextareaKeyDown(event)"></textarea>
 
@@ -253,7 +258,7 @@
             <span>Solve</span> ➔
           </button>
         </form>
-        <div class="input-hints">Tip: Press Enter to solve, Shift+Enter for new line. You can upload textbook photos or handwritten formulas.</div>
+        <div class="input-hints">Tip: Press Enter to solve. You can upload textbook photos or PDF question papers and export solutions as PDF!</div>
       </div>
     </main>
   </div>
