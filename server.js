@@ -1,349 +1,486 @@
-import "dotenv/config";
-import express from "express";
-import cors from "cors";
-import path from "node:path";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import multer from "multer";
-import nodemailer from "nodemailer";
-import { v4 as uuidv4 } from "uuid";
-import { GoogleGenAI } from "@google/genai";
-import { readDB, writeDB } from "./db.js";
+import express from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+import multer from 'multer';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GoogleGenAI } from '@google/genai';
+import db from './db.js';
+import { sendOtpEmail } from './mailer.js';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 5000;
-const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
-const JWT_SECRET = process.env.JWT_SECRET || "dev_secret_change_me";
+const PORT = process.env.PORT || 3000;
+const JWT_SECRET = process.env.JWT_SECRET || 'engimath_jwt_secret_dev_key';
 
-app.use(cors());
-app.use(express.json({ limit: "10mb" }));
-app.use(express.static(path.resolve("./public")));
-
-// Gemini Client
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
-
-// Multer for Question Image Upload (in-memory, max 5MB)
+// Multer memory storage for image math uploads
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) cb(null, true);
-    else cb(new Error("Only image files (JPG, PNG, WEBP) are allowed."));
-  },
+  limits: { fileSize: 10 * 1024 * 1024 } // 10MB limit
 });
 
-// Email Helper
-async function sendVerificationEmail(toEmail, name, token) {
-  const verifyLink = `${BASE_URL}/api/auth/verify-email?token=${token}`;
+// Middleware
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, 'public')));
 
-  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    console.log("\n================ EMAIL VERIFICATION (DEV MODE) ================");
-    console.log(`To: ${toEmail}`);
-    console.log(`Verify Link: ${verifyLink}`);
-    console.log("===============================================================\n");
-    return;
+// Initialize Google Gen AI client if API key is provided
+let aiClient = null;
+if (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here') {
+  try {
+    aiClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  } catch (err) {
+    console.warn('[GEMINI] Failed to initialize GoogleGenAI client:', err.message);
   }
-
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || "smtp.gmail.com",
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: false,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-
-  await transporter.sendMail({
-    from: process.env.SMTP_FROM || process.env.SMTP_USER,
-    to: toEmail,
-    subject: "Verify your EngiMath AI Account",
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 10px;">
-        <h2 style="color: #2563eb;">Welcome to EngiMath AI, ${name}!</h2>
-        <p>Please verify your email address to unlock your Engineering Mathematics AI Tutor.</p>
-        <a href="${verifyLink}" style="display:inline-block; margin: 16px 0; padding: 12px 24px; background:#2563eb; color:#fff; text-decoration:none; border-radius:8px; font-weight:bold;">
-          Verify Email
-        </a>
-        <p style="font-size:12px; color:#6b7280;">If the button doesn't work, paste this link in your browser:<br>${verifyLink}</p>
-      </div>
-    `,
-  });
 }
 
-// JWT Auth Middleware
-function authMiddleware(req, res, next) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) {
-    return res.status(401).json({ error: "Unauthorized. Please log in." });
+// JWT Authentication Middleware
+function authenticateToken(req, res, next) {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+
+  if (!token) {
+    return res.status(401).json({ error: 'Access token required. Please sign in.' });
   }
-  try {
-    const token = authHeader.split(" ")[1];
-    req.user = jwt.verify(token, JWT_SECRET);
+
+  jwt.verify(token, JWT_SECRET, (err, decoded) => {
+    if (err) {
+      return res.status(403).json({ error: 'Invalid or expired session. Please sign in again.' });
+    }
+    req.user = decoded;
     next();
-  } catch {
-    return res.status(401).json({ error: "Session expired. Please log in again." });
-  }
+  });
 }
 
-// ---------------- AUTH ROUTES ----------------
+// ----------------------------------------------------
+// AUTH ENDPOINTS
+// ----------------------------------------------------
 
-// 1. Signup
-app.post("/api/auth/signup", async (req, res) => {
+// POST /api/auth/signup
+app.post('/api/auth/signup', async (req, res) => {
   try {
-    const { name, email, password, year, branch } = req.body;
-    if (!name || !email || !password || !year) {
-      return res.status(400).json({ error: "All required fields must be filled." });
-    }
-    if (password.length < 6) {
-      return res.status(400).json({ error: "Password must be at least 6 characters." });
+    const { name, email, password, year = '1st Year', branch = 'General' } = req.body;
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ error: 'Name, email, and password are required.' });
     }
 
-    const db = await readDB();
-    const cleanEmail = email.trim().toLowerCase();
-    const existing = db.users.find((u) => u.email === cleanEmail);
-    if (existing) {
-      return res.status(409).json({ error: "An account with this email already exists." });
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = db.prepare('SELECT * FROM users WHERE email = ?').get(normalizedEmail);
+
+    if (existing && existing.is_verified) {
+      return res.status(400).json({ error: 'An account with this email already exists. Please log in.' });
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
-    const verificationToken = uuidv4();
+    const salt = await bcrypt.genSalt(10);
+    const password_hash = await bcrypt.hash(password, salt);
+    const otp_code = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp_expires_at = Date.now() + 10 * 60 * 1000; // 10 minutes
 
-    const newUser = {
-      id: uuidv4(),
-      name: name.trim(),
-      email: cleanEmail,
-      passwordHash,
-      year,
-      branch: branch || "Engineering",
-      verified: false,
-      verificationToken,
-      createdAt: new Date().toISOString(),
-    };
+    if (existing && !existing.is_verified) {
+      db.prepare(`
+        UPDATE users 
+        SET name = ?, password_hash = ?, year = ?, branch = ?, otp_code = ?, otp_expires_at = ?
+        WHERE id = ?
+      `).run(name.trim(), password_hash, year, branch, otp_code, otp_expires_at, existing.id);
+    } else {
+      db.prepare(`
+        INSERT INTO users (name, email, password_hash, year, branch, is_verified, otp_code, otp_expires_at)
+        VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+      `).run(name.trim(), normalizedEmail, password_hash, year, branch, otp_code, otp_expires_at);
+    }
 
-    db.users.push(newUser);
-    await writeDB(db);
+    await sendOtpEmail(normalizedEmail, otp_code, name.trim());
 
-    await sendVerificationEmail(cleanEmail, newUser.name, verificationToken);
-
-    res.status(201).json({
-      message:
-        "Signup successful! Please check your email (or server console in dev mode) to verify your account before logging in.",
+    res.json({
+      success: true,
+      message: 'Registration initiated. Verification OTP has been sent to your email.',
+      email: normalizedEmail
     });
-  } catch (err) {
-    console.error("Signup Error:", err);
-    res.status(500).json({ error: "Server error during signup." });
+  } catch (error) {
+    console.error('Signup error:', error);
+    res.status(500).json({ error: 'Server error during sign up. Please try again.' });
   }
 });
 
-// 2. Verify Email
-app.get("/api/auth/verify-email", async (req, res) => {
+// POST /api/auth/verify-email
+app.post('/api/auth/verify-email', (req, res) => {
   try {
-    const { token } = req.query;
-    if (!token) return res.status(400).send("Invalid verification link.");
+    const { email, otp } = req.body;
 
-    const db = await readDB();
-    const user = db.users.find((u) => u.verificationToken === token);
+    if (!email || !otp) {
+      return res.status(400).json({ error: 'Email and 6-digit OTP code are required.' });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(normalizedEmail);
+
     if (!user) {
-      return res.status(400).send("<h2>Verification link is invalid or already used.</h2>");
+      return res.status(404).json({ error: 'User not found. Please register first.' });
     }
 
-    user.verified = true;
-    user.verificationToken = null;
-    await writeDB(db);
-
-    res.send(`
-      <div style="font-family: Arial, sans-serif; text-align:center; padding: 60px 20px;">
-        <h1 style="color:#16a34a;">Email Verified Successfully!</h1>
-        <p>Your EngiMath AI account is now active.</p>
-        <a href="/" style="display:inline-block; margin-top:20px; padding:12px 24px; background:#2563eb; color:#fff; text-decoration:none; border-radius:8px;">
-          Go to Login
-        </a>
-      </div>
-    `);
-  } catch (err) {
-    console.error("Verify Error:", err);
-    res.status(500).send("Verification failed.");
-  }
-});
-
-// 3. Resend Verification Email
-app.post("/api/auth/resend-verification", async (req, res) => {
-  try {
-    const { email } = req.body;
-    const db = await readDB();
-    const user = db.users.find((u) => u.email === email?.trim().toLowerCase());
-    if (!user) return res.status(404).json({ error: "Account not found." });
-    if (user.verified) return res.json({ message: "Email is already verified." });
-
-    user.verificationToken = uuidv4();
-    await writeDB(db);
-    await sendVerificationEmail(user.email, user.name, user.verificationToken);
-
-    res.json({ message: "Verification email resent! Check your inbox." });
-  } catch (err) {
-    res.status(500).json({ error: "Could not resend verification email." });
-  }
-});
-
-// 4. Login
-app.post("/api/auth/login", async (req, res) => {
-  try {
-    const { email, password } = req.body;
-    const db = await readDB();
-    const user = db.users.find((u) => u.email === email?.trim().toLowerCase());
-
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-      return res.status(401).json({ error: "Invalid email or password." });
-    }
-
-    if (!user.verified) {
-      return res.status(403).json({
-        error: "Email not verified yet. Please verify your email first.",
-        needsVerification: true,
+    if (user.is_verified) {
+      const token = jwt.sign(
+        { id: user.id, email: user.email, name: user.name, year: user.year, branch: user.branch },
+        JWT_SECRET,
+        { expiresIn: '7d' }
+      );
+      return res.json({
+        success: true,
+        message: 'Email already verified.',
+        token,
+        user: { id: user.id, name: user.name, email: user.email, year: user.year, branch: user.branch }
       });
     }
 
+    if (!user.otp_code || user.otp_code !== otp.trim()) {
+      return res.status(400).json({ error: 'Invalid verification code. Please check and try again.' });
+    }
+
+    if (Date.now() > user.otp_expires_at) {
+      return res.status(400).json({ error: 'Verification code has expired. Please request a new one.' });
+    }
+
+    db.prepare(`
+      UPDATE users 
+      SET is_verified = 1, otp_code = NULL, otp_expires_at = NULL 
+      WHERE id = ?
+    `).run(user.id);
+
     const token = jwt.sign(
-      { id: user.id, email: user.email, name: user.name, year: user.year },
+      { id: user.id, email: user.email, name: user.name, year: user.year, branch: user.branch },
       JWT_SECRET,
-      { expiresIn: "7d" }
+      { expiresIn: '7d' }
     );
 
     res.json({
+      success: true,
+      message: 'Email successfully verified!',
       token,
       user: {
         id: user.id,
         name: user.name,
         email: user.email,
         year: user.year,
-        branch: user.branch,
-      },
+        branch: user.branch
+      }
     });
-  } catch (err) {
-    console.error("Login Error:", err);
-    res.status(500).json({ error: "Login failed." });
+  } catch (error) {
+    console.error('Verify OTP error:', error);
+    res.status(500).json({ error: 'Server error during verification.' });
   }
 });
 
-// ---------------- AI MATH TUTOR ROUTE ----------------
+// POST /api/auth/resend-otp
+app.post('/api/auth/resend-otp', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ error: 'Email is required.' });
+    }
 
-app.post(
-  "/api/chat/solve",
-  authMiddleware,
-  upload.single("questionImage"),
-  async (req, res) => {
-    try {
-      const { question = "", language = "English", year = "1st Year", topic = "General" } =
-        req.body;
-      const imageFile = req.file;
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(normalizedEmail);
 
-      if (!question.trim() && !imageFile) {
-        return res
-          .status(400)
-          .json({ error: "Please type a math question or upload an image." });
-      }
+    if (!user) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
 
-      const languageInstructions = {
-        English:
-          "Write all explanations in clear, student-friendly English.",
-        Hindi:
-          "Write all explanations in natural Hindi (Devanagari script, e.g., हिंदी में सरल शब्दों में समझाएं), while keeping standard mathematical variables and LaTeX formulas intact.",
-        Marathi:
-          "Write all explanations in natural Marathi (Devanagari script, e.g., मराठीत सोप्या भाषेत समजावून सांगा), while keeping standard mathematical variables and LaTeX formulas intact.",
-      };
+    if (user.is_verified) {
+      return res.status(400).json({ error: 'Account is already verified. Please sign in.' });
+    }
 
-      const systemPrompt = `
-You are an expert Engineering Mathematics Professor and friendly AI Tutor for Indian engineering students (1st Year to Final Year).
-Student Level: ${year} | Subject/Topic: ${topic}.
-Target Language: ${language}.
-${languageInstructions[language] || languageInstructions.English}
+    const otp_code = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp_expires_at = Date.now() + 10 * 60 * 1000;
 
-When given a text question and/or an uploaded image of a math problem:
-1. If an image is provided, carefully transcribe the exact problem first.
-2. Solve the problem completely STEP-BY-STEP, showing every formula, theorem, substitution, and final answer clearly.
-3. Use proper LaTeX math delimiters ($...$ for inline math and $$...$$ for block equations) inside "solutionMarkdown".
-4. Also generate "spokenExplanation": a natural, conversational audio script in ${language} summarizing the key steps and final answer WITHOUT any LaTeX backslashes, dollar signs, or raw markdown symbols so a Text-to-Speech engine can read it aloud smoothly (e.g., say "x squared" / "x चा वर्ग" / "x का वर्ग").
+    db.prepare('UPDATE users SET otp_code = ?, otp_expires_at = ? WHERE id = ?').run(
+      otp_code,
+      otp_expires_at,
+      user.id
+    );
 
-Return STRICT JSON only in this exact schema:
-{
-  "transcribedProblem": "string (problem statement)",
-  "solutionMarkdown": "string (full step-by-step markdown + LaTeX solution)",
-  "spokenExplanation": "string (clean TTS-friendly explanation in the selected language)"
-}
-`;
+    await sendOtpEmail(normalizedEmail, otp_code, user.name);
 
-      const contents = [];
-      if (imageFile) {
-        contents.push({
-          inlineData: {
-            mimeType: imageFile.mimetype,
-            data: imageFile.buffer.toString("base64"),
-          },
-        });
-      }
+    res.json({ success: true, message: 'New verification OTP sent to your email.' });
+  } catch (error) {
+    console.error('Resend OTP error:', error);
+    res.status(500).json({ error: 'Server error while resending OTP.' });
+  }
+});
 
-      contents.push({
-        text: question.trim()
-          ? `Student question: ${question}`
-          : "Please scan the uploaded math question image and explain the step-by-step solution.",
-      });
+// POST /api/auth/login
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
 
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents,
-        config: {
-          systemInstruction: systemPrompt,
-          responseMimeType: "application/json",
-        },
-      });
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required.' });
+    }
 
-      let parsed;
-      try {
-        parsed = JSON.parse(response.text);
-      } catch {
-        parsed = {
-          transcribedProblem: question || "Uploaded Problem",
-          solutionMarkdown: response.text,
-          spokenExplanation: response.text.replace(/[$#*`\\]/g, " "),
-        };
-      }
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(normalizedEmail);
 
-      // Save to user's chat history
-      const db = await readDB();
-      db.chats.push({
-        id: uuidv4(),
-        userId: req.user.id,
-        year,
-        topic,
-        language,
-        question: question || "[Image Question]",
-        answer: parsed,
-        createdAt: new Date().toISOString(),
-      });
-      await writeDB(db);
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
 
-      res.json(parsed);
-    } catch (err) {
-      console.error("AI Solve Error:", err);
-      res.status(500).json({
-        error: "Failed to solve problem. Check your GEMINI_API_KEY and try again.",
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+    if (!isMatch) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    if (!user.is_verified) {
+      // Re-send fresh OTP so they can easily finish verification
+      const otp_code = Math.floor(100000 + Math.random() * 900000).toString();
+      const otp_expires_at = Date.now() + 10 * 60 * 1000;
+      db.prepare('UPDATE users SET otp_code = ?, otp_expires_at = ? WHERE id = ?').run(
+        otp_code,
+        otp_expires_at,
+        user.id
+      );
+      await sendOtpEmail(normalizedEmail, otp_code, user.name);
+
+      return res.status(403).json({
+        error: 'Email is not verified yet. A new verification OTP was sent to your email.',
+        needsVerification: true,
+        email: user.email
       });
     }
-  }
-);
 
-// Fetch Chat History
-app.get("/api/chat/history", authMiddleware, async (req, res) => {
-  const db = await readDB();
-  const userChats = db.chats
-    .filter((c) => c.userId === req.user.id)
-    .slice(-20)
-    .reverse();
-  res.json(userChats);
+    const token = jwt.sign(
+      { id: user.id, email: user.email, name: user.name, year: user.year, branch: user.branch },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        year: user.year,
+        branch: user.branch
+      }
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ error: 'Server error during login.' });
+  }
 });
 
+// GET /api/auth/me
+app.get('/api/auth/me', authenticateToken, (req, res) => {
+  try {
+    const user = db.prepare('SELECT id, name, email, year, branch, is_verified, created_at FROM users WHERE id = ?').get(req.user.id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    res.json({ success: true, user });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch user profile.' });
+  }
+});
+
+// ----------------------------------------------------
+// AI MATH SOLVER & IMAGE SCANNER
+// ----------------------------------------------------
+
+// POST /api/chat/solve
+app.post('/api/chat/solve', authenticateToken, upload.single('image'), async (req, res) => {
+  try {
+    const prompt = req.body.prompt ? req.body.prompt.trim() : '';
+    const year = req.body.year || req.user.year || '1st Year';
+    const language = req.body.language || 'English'; // English, Hindi, or Marathi
+    const topic = req.body.topic || 'Engineering Mathematics';
+    const hasImage = !!req.file;
+
+    if (!prompt && !hasImage) {
+      return res.status(400).json({ error: 'Please enter a math question or upload an image.' });
+    }
+
+    // Fallback if GEMINI_API_KEY is not configured
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+      const mockResult = {
+        detectedProblem: prompt || (hasImage ? '[Image Problem detected: Engineering Mathematics Question]' : 'Engineering Mathematics Problem'),
+        solutionMarkdown: `### ⚠️ Gemini API Key Not Configured\n\nTo solve this mathematical problem with live AI, please add your Google Gemini API key to the \`.env\` file:\n\`\`\`bash\nGEMINI_API_KEY=AIzaSy...\n\`\`\`\n\n#### Sample Demonstration for ${topic} (${year}):\nLet's consider the standard differential equation:\n$$\\frac{d^2 y}{dx^2} + 4y = 0$$\n\n**Step 1:** Form the auxiliary characteristic equation:\n$$m^2 + 4 = 0 \\implies m = \\pm 2i$$\n\n**Step 2:** The roots are purely imaginary with $\\alpha = 0, \\beta = 2$.\n\n**Step 3:** The general solution is given by:\n$$y(x) = C_1 \\cos(2x) + C_2 \\sin(2x)$$\n\nWhere $C_1$ and $C_2$ are arbitrary constants determined by boundary conditions.`,
+        spokenSummary: `Please configure your Gemini API Key in the environment file to enable live AI solutions. In this demonstration, the differential equation yields harmonic cosine and sine waves.`
+      };
+
+      db.prepare(`
+        INSERT INTO chat_history (user_id, year, language, user_prompt, has_image, ai_solution, spoken_summary)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(req.user.id, year, language, prompt || '[Image Upload]', hasImage ? 1 : 0, mockResult.solutionMarkdown, mockResult.spokenSummary);
+
+      return res.json({ success: true, ...mockResult });
+    }
+
+    // Refresh client instance if needed
+    if (!aiClient) {
+      aiClient = new GoogleGenAI({ apiKey });
+    }
+
+    // Define System Instructions & Prompt
+    const systemInstruction = `You are an elite, pedagogical Engineering Mathematics AI Tutor specifically tailored for Indian engineering students (Years: FE 1st Year, SE 2nd Year, TE 3rd Year, BE Final Year).
+Target Year: ${year}
+Topic: ${topic}
+Target Language: ${language} (English, Hindi, or Marathi)
+
+CRITICAL INSTRUCTIONS:
+1. Multimodal & OCR: If an image is provided, carefully examine handwritten or textbook formulas, transcribing the exact math problem into 'detectedProblem'.
+2. Language Guidelines:
+   - If language is 'Hindi', explain concepts, steps, and reasoning in Hindi (Devanagari script: उदा. "समीकरण सोडवण्यासाठी..."), keeping core standard mathematical symbols/names and LaTeX intact.
+   - If language is 'Marathi', explain concepts, steps, and reasoning in Marathi (Devanagari script: उदा. "पायरी १: दिलेले समीकरण..."), keeping core mathematical formulas in LaTeX.
+   - If language is 'English', provide crisp, elegant academic English suitable for university engineering exams (GATE, SPPU, Mumbai University, VTU, Anna Univ, etc.).
+3. LaTeX Math Formatting:
+   - Use standard LaTeX math notation: inline math enclosed in single dollar signs ($...$), and display/block equations in double dollar signs ($$...$$).
+   - Write complete, rigorous step-by-step mathematical proofs or calculations with clear headings (Step 1, Step 2, Final Answer).
+4. Spoken Summary:
+   - Provide 'spokenSummary' specifically crafted for Text-To-Speech (TTS) reading aloud.
+   - It MUST NOT contain any LaTeX notation, backslashes, math symbols, dollar signs ($), asterisks, or markdown code.
+   - It must be a natural, conversational, encouraging summary of 2 to 4 sentences in the chosen language explaining what problem was analyzed and the key solution or final answer.
+5. Response Schema:
+   You MUST return a clean JSON object with EXACTLY these three keys:
+   {
+     "detectedProblem": "Full text of the transcribed question or problem statement",
+     "solutionMarkdown": "Step-by-step solution formatted with Markdown and LaTeX ($...$ and $$...$$)",
+     "spokenSummary": "Conversational speech summary without any LaTeX or special symbols"
+   }
+   Do not wrap the JSON in backticks or markdown code blocks like \`\`\`json. Output raw valid JSON only.`;
+
+    const contents = [];
+
+    // Multimodal image part
+    if (hasImage) {
+      contents.push({
+        inlineData: {
+          mimeType: req.file.mimetype,
+          data: req.file.buffer.toString('base64')
+        }
+      });
+    }
+
+    // User textual prompt
+    const userText = prompt
+      ? `Student Query: ${prompt}\nEngineering Year: ${year}\nTopic: ${topic}\nPlease provide the solution according to the required JSON schema.`
+      : `Please inspect the image, transcribe the engineering mathematics problem, and provide a full step-by-step solution in ${language} according to the JSON schema.`;
+
+    contents.push({ text: userText });
+
+    const response = await aiClient.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: contents,
+      config: {
+        systemInstruction: systemInstruction,
+        responseMimeType: 'application/json'
+      }
+    });
+
+    let rawText = response.text || '';
+    rawText = rawText.trim();
+
+    // In case model wraps in markdown json blocks despite responseMimeType
+    if (rawText.startsWith('```json')) {
+      rawText = rawText.replace(/^```json\s*/, '').replace(/\s*```$/, '');
+    } else if (rawText.startsWith('```')) {
+      rawText = rawText.replace(/^```\s*/, '').replace(/\s*```$/, '');
+    }
+
+    let parsedResult;
+    try {
+      parsedResult = JSON.parse(rawText);
+    } catch (parseErr) {
+      console.warn('Failed to parse model output as JSON, creating fallback:', parseErr.message);
+      parsedResult = {
+        detectedProblem: prompt || 'Engineering Math Problem',
+        solutionMarkdown: rawText,
+        spokenSummary: 'I have analyzed and solved your engineering mathematics problem. Please review the step-by-step calculations above.'
+      };
+    }
+
+    const detectedProblem = parsedResult.detectedProblem || prompt || 'Engineering Math Question';
+    const solutionMarkdown = parsedResult.solutionMarkdown || rawText;
+    const spokenSummary = parsedResult.spokenSummary || 'Here is the step-by-step solution to your problem.';
+
+    // Save to chat_history
+    const insertStmt = db.prepare(`
+      INSERT INTO chat_history (user_id, year, language, user_prompt, has_image, ai_solution, spoken_summary)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    const info = insertStmt.run(
+      req.user.id,
+      year,
+      language,
+      prompt || '[Image Question]',
+      hasImage ? 1 : 0,
+      solutionMarkdown,
+      spokenSummary
+    );
+
+    res.json({
+      success: true,
+      id: info.lastInsertRowid,
+      detectedProblem,
+      solutionMarkdown,
+      spokenSummary,
+      createdAt: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('AI Solver error:', error);
+    res.status(500).json({
+      error: 'An error occurred while communicating with the AI math tutor. Please check your API key or network.'
+    });
+  }
+});
+
+// ----------------------------------------------------
+// CHAT HISTORY ENDPOINTS
+// ----------------------------------------------------
+
+// GET /api/chat/history
+app.get('/api/chat/history', authenticateToken, (req, res) => {
+  try {
+    const history = db.prepare(`
+      SELECT id, year, language, user_prompt, has_image, ai_solution, spoken_summary, created_at 
+      FROM chat_history 
+      WHERE user_id = ? 
+      ORDER BY created_at DESC 
+      LIMIT 100
+    `).all(req.user.id);
+
+    res.json({ success: true, history });
+  } catch (error) {
+    console.error('Fetch history error:', error);
+    res.status(500).json({ error: 'Failed to retrieve chat history.' });
+  }
+});
+
+// DELETE /api/chat/history
+app.delete('/api/chat/history', authenticateToken, (req, res) => {
+  try {
+    db.prepare('DELETE FROM chat_history WHERE user_id = ?').run(req.user.id);
+    res.json({ success: true, message: 'Chat history cleared successfully.' });
+  } catch (error) {
+    console.error('Delete history error:', error);
+    res.status(500).json({ error: 'Failed to clear chat history.' });
+  }
+});
+
+// Start Express Server
 app.listen(PORT, () => {
-  console.log(`EngiMath AI running at ${BASE_URL}`);
+  console.log(`\n======================================================`);
+  console.log(`🚀 EngiMath AI Tutor Server running at http://localhost:${PORT}`);
+  console.log(`📡 Static files served from ./public`);
+  console.log(`🔑 Gemini API Key configured: ${process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here' ? 'YES (Live AI active)' : 'NO (Demo/Fallback mode)'}`);
+  console.log(`📧 SMTP configured: ${process.env.SMTP_USER && process.env.SMTP_PASS ? 'YES' : 'NO (Console logging active)'}`);
+  console.log(`======================================================\n`);
 });

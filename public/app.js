@@ -1,331 +1,735 @@
-const API = "";
-let authToken = localStorage.getItem("engimath_token");
-let currentUser = JSON.parse(localStorage.getItem("engimath_user") || "null");
-let selectedImageFile = null;
+// EngiMath AI Frontend Application Logic
+
+// Global State
+const state = {
+  token: localStorage.getItem('engimath_token') || null,
+  user: null,
+  selectedYear: '1st Year',
+  selectedTopic: 'Matrices & Linear Algebra',
+  language: 'English',
+  voiceGender: 'Female',
+  autoSpeak: true,
+  selectedImageFile: null,
+  isSolving: false
+};
+
+// Engineering Year Topics Map
+const YEAR_TOPICS = {
+  '1st Year': [
+    'Matrices & Linear Algebra',
+    'Differential Calculus & Taylor Series',
+    'Integral Calculus & Multiple Integrals',
+    'First Order Ordinary Differential Equations',
+    'Complex Numbers & De Moivre Theorem'
+  ],
+  '2nd Year': [
+    'Linear Differential Equations with Constant Coeffs',
+    'Laplace Transforms & Inverse Laplace',
+    'Fourier Series & Fourier Transforms',
+    'Partial Differential Equations (Wave & Heat)',
+    'Vector Calculus (Gradient, Divergence, Curl)'
+  ],
+  '3rd Year': [
+    'Numerical Methods (Roots, Linear Systems, ODEs)',
+    'Probability & Statistics (Distributions & Hypothesis)',
+    'Discrete Mathematics (Relations, Logic, Trees)',
+    'Complex Analysis & Cauchy Integral Formula',
+    'Optimization Techniques'
+  ],
+  'Final Year': [
+    'Operations Research (Simplex, Transportation, Assignment)',
+    'Stochastic Processes & Markov Chains',
+    'Graph Theory & Network Flows',
+    'Finite Element Methods & Boundary Value Problems',
+    'Mathematical Modeling & Simulation'
+  ]
+};
+
+// Speech Synthesis & Voice Manager
 let availableVoices = [];
 
-// Register Service Worker for PWA / Web APK
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").catch(console.error);
-}
-
-// PWA Install Prompt
-let deferredPrompt;
-const installBtn = document.getElementById("install-pwa-btn");
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-  installBtn.classList.remove("hidden");
-});
-installBtn.addEventListener("click", async () => {
-  if (!deferredPrompt) return;
-  deferredPrompt.prompt();
-  await deferredPrompt.userChoice;
-  installBtn.classList.add("hidden");
-});
-
-// Load System TTS Voices
 function loadVoices() {
-  availableVoices = window.speechSynthesis.getVoices();
-}
-loadVoices();
-if (speechSynthesis.onvoiceschanged !== undefined) {
-  speechSynthesis.onvoiceschanged = loadVoices;
-}
-
-// ---------------- AUTH LOGIC ----------------
-const authScreen = document.getElementById("auth-screen");
-const appScreen = document.getElementById("app-screen");
-const tabLogin = document.getElementById("tab-login");
-const tabSignup = document.getElementById("tab-signup");
-const loginForm = document.getElementById("login-form");
-const signupForm = document.getElementById("signup-form");
-const authMsg = document.getElementById("auth-message");
-const resendBtn = document.getElementById("resend-btn");
-
-tabLogin.onclick = () => {
-  tabLogin.classList.add("active");
-  tabSignup.classList.remove("active");
-  loginForm.classList.remove("hidden");
-  signupForm.classList.add("hidden");
-  authMsg.textContent = "";
-};
-
-tabSignup.onclick = () => {
-  tabSignup.classList.add("active");
-  tabLogin.classList.remove("active");
-  signupForm.classList.remove("hidden");
-  loginForm.classList.add("hidden");
-  authMsg.textContent = "";
-};
-
-signupForm.onsubmit = async (e) => {
-  e.preventDefault();
-  authMsg.textContent = "Creating account & sending verification email...";
-  const body = {
-    name: document.getElementById("signup-name").value,
-    email: document.getElementById("signup-email").value,
-    year: document.getElementById("signup-year").value,
-    branch: document.getElementById("signup-branch").value,
-    password: document.getElementById("signup-password").value,
-  };
-
-  const res = await fetch(`${API}/api/auth/signup`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  authMsg.textContent = data.message || data.error;
-  if (res.ok) signupForm.reset();
-};
-
-loginForm.onsubmit = async (e) => {
-  e.preventDefault();
-  authMsg.textContent = "Logging in...";
-  resendBtn.classList.add("hidden");
-
-  const email = document.getElementById("login-email").value;
-  const password = document.getElementById("login-password").value;
-
-  const res = await fetch(`${API}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-  });
-  const data = await res.json();
-
-  if (!res.ok) {
-    authMsg.textContent = data.error;
-    if (data.needsVerification) resendBtn.classList.remove("hidden");
-    return;
+  if ('speechSynthesis' in window) {
+    availableVoices = window.speechSynthesis.getVoices();
   }
-
-  authToken = data.token;
-  currentUser = data.user;
-  localStorage.setItem("engimath_token", authToken);
-  localStorage.setItem("engimath_user", JSON.stringify(currentUser));
-  enterApp();
-};
-
-resendBtn.onclick = async () => {
-  const email = document.getElementById("login-email").value;
-  const res = await fetch(`${API}/api/auth/resend-verification`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-  const data = await res.json();
-  authMsg.textContent = data.message || data.error;
-};
-
-document.getElementById("logout-btn").onclick = () => {
-  window.speechSynthesis.cancel();
-  localStorage.clear();
-  authToken = null;
-  currentUser = null;
-  appScreen.classList.add("hidden");
-  authScreen.classList.remove("hidden");
-};
-
-function enterApp() {
-  authScreen.classList.add("hidden");
-  appScreen.classList.remove("hidden");
-  document.getElementById("user-badge").textContent = `${currentUser.name} • ${currentUser.year}`;
 }
 
-if (authToken && currentUser) enterApp();
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+  loadVoices();
+}
 
-// ---------------- MULTILINGUAL MALE / FEMALE VOICE TTS ----------------
-function speakText(text, langLabel) {
-  window.speechSynthesis.cancel();
-  if (!text) return;
+function speakText(text, language = state.language, gender = state.voiceGender) {
+  if (!('speechSynthesis' in window) || !text) return;
 
-  const langMap = { English: "en-IN", Hindi: "hi-IN", Marathi: "mr-IN" };
-  const targetLang = langMap[langLabel] || "en-IN";
-  const gender = document.getElementById("voice-gender").value; // "female" or "male"
+  window.speechSynthesis.cancel(); // Stop any currently playing audio
 
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = targetLang;
+  
+  // Set language code
+  let langCode = 'en-IN';
+  if (language === 'Hindi') langCode = 'hi-IN';
+  if (language === 'Marathi') langCode = 'mr-IN';
+  utterance.lang = langCode;
 
-  // Match voice by language & gender keywords
-  const langPrefix = targetLang.split("-")[0];
-  const langVoices = availableVoices.filter((v) =>
-    v.lang.toLowerCase().startsWith(langPrefix)
-  );
+  // Attempt to select specific voice matching language and gender
+  const matchingVoices = availableVoices.filter(v => v.lang.startsWith(langCode.slice(0, 2)));
+  let selectedVoice = null;
 
-  const femaleHints = ["female", "swara", "aarohi", "lekha", "heera", "kalpana", "neerja", "aria", "samantha", "zira"];
-  const maleHints = ["male", "madhur", "hemant", "rishi", "prabhat", "manohar", "ravi", "david", "daniel"];
-  const hints = gender === "female" ? femaleHints : maleHints;
-
-  let chosenVoice = langVoices.find((v) =>
-    hints.some((h) => v.name.toLowerCase().includes(h))
-  );
-  if (!chosenVoice && langVoices.length > 0) {
-    chosenVoice = langVoices[0];
+  if (gender === 'Female') {
+    selectedVoice = matchingVoices.find(v => /female|zira|kalpana|shruti|aditi|swara/i.test(v.name));
+    utterance.pitch = 1.25; // Pitch calibration fallback for female tone
+  } else {
+    selectedVoice = matchingVoices.find(v => /male|david|ravi|pradeep|madhav/i.test(v.name));
+    utterance.pitch = 0.88; // Pitch calibration fallback for male tone
   }
-  if (chosenVoice) utterance.voice = chosenVoice;
 
-  // Pitch adjustment ensures clear Female/Male distinction even on devices with 1 voice
-  utterance.pitch = gender === "female" ? 1.15 : 0.8;
-  utterance.rate = 0.96;
+  if (selectedVoice) {
+    utterance.voice = selectedVoice;
+  } else if (matchingVoices.length > 0) {
+    utterance.voice = matchingVoices[0];
+  }
 
-  const stopBtn = document.getElementById("stop-speech-btn");
-  stopBtn.classList.remove("hidden");
-  utterance.onend = () => stopBtn.classList.add("hidden");
-  utterance.onerror = () => stopBtn.classList.add("hidden");
-
+  utterance.rate = 0.95;
   window.speechSynthesis.speak(utterance);
 }
 
-document.getElementById("stop-speech-btn").onclick = () => {
-  window.speechSynthesis.cancel();
-  document.getElementById("stop-speech-btn").classList.add("hidden");
-};
-
-// ---------------- SPEECH-TO-TEXT (MICROPHONE) ----------------
-const micBtn = document.getElementById("mic-btn");
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-if (SpeechRecognition) {
-  const recognition = new SpeechRecognition();
-  micBtn.onclick = () => {
-    const langLabel = document.getElementById("lang-select").value;
-    recognition.lang = langLabel === "Marathi" ? "mr-IN" : langLabel === "Hindi" ? "hi-IN" : "en-IN";
-    micBtn.classList.add("listening");
-    recognition.start();
-  };
-  recognition.onresult = (e) => {
-    document.getElementById("question-input").value += " " + e.results[0][0].transcript;
-    micBtn.classList.remove("listening");
-  };
-  recognition.onerror = () => micBtn.classList.remove("listening");
-  recognition.onend = () => micBtn.classList.remove("listening");
-} else {
-  micBtn.classList.add("hidden");
+function stopSpeech() {
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+  }
 }
 
-// ---------------- IMAGE UPLOAD PREVIEW ----------------
-const imageInput = document.getElementById("image-input");
-const previewBar = document.getElementById("image-preview-bar");
-const previewImg = document.getElementById("preview-img");
-const previewName = document.getElementById("preview-name");
+// ----------------------------------------------------
+// KaTeX & Marked.js Safe Math Rendering
+// ----------------------------------------------------
+function renderMathMarkdown(content) {
+  if (!content) return '';
 
-imageInput.onchange = () => {
-  const file = imageInput.files[0];
-  if (!file) return;
-  selectedImageFile = file;
-  previewImg.src = URL.createObjectURL(file);
-  previewName.textContent = file.name;
-  previewBar.classList.remove("hidden");
-};
+  const mathBlocks = [];
 
-document.getElementById("clear-img-btn").onclick = () => {
-  selectedImageFile = null;
-  imageInput.value = "";
-  previewBar.classList.add("hidden");
-};
+  // Protect block math $$...$$
+  let protectedText = content.replace(/\$\$([\s\S]*?)\$\$/g, (match, formula) => {
+    const placeholder = `@@MATHBLOCK_${mathBlocks.length}@@`;
+    mathBlocks.push({ display: true, formula });
+    return placeholder;
+  });
 
-// ---------------- CHAT RENDERING & SOLVE ----------------
-const chatBox = document.getElementById("chat-box");
-const chatForm = document.getElementById("chat-form");
+  // Protect inline math $...$
+  protectedText = protectedText.replace(/\$([^\$\n]+?)\$/g, (match, formula) => {
+    const placeholder = `@@MATHINLINE_${mathBlocks.length}@@`;
+    mathBlocks.push({ display: false, formula });
+    return placeholder;
+  });
 
-function appendMessage(role, htmlContent, spokenText = "", lang = "English", imgSrc = null) {
-  const div = document.createElement("div");
-  div.className = `msg ${role}`;
-
-  if (imgSrc) {
-    const img = document.createElement("img");
-    img.src = imgSrc;
-    img.className = "chat-thumb";
-    div.appendChild(img);
+  // Parse Markdown with marked.js
+  let parsedHtml = '';
+  if (window.marked) {
+    parsedHtml = window.marked.parse(protectedText);
+  } else {
+    parsedHtml = `<pre>${escapeHtml(protectedText)}</pre>`;
   }
 
-  const contentDiv = document.createElement("div");
-  contentDiv.className = "msg-content";
-  contentDiv.innerHTML = htmlContent;
-  div.appendChild(contentDiv);
+  // Restore and render KaTeX formulas
+  parsedHtml = parsedHtml.replace(/@@MATH(BLOCK|INLINE)_(\d+)@@/g, (match, type, index) => {
+    const item = mathBlocks[parseInt(index, 10)];
+    if (!item) return match;
+    try {
+      if (window.katex) {
+        return window.katex.renderToString(item.formula.trim(), {
+          displayMode: item.display,
+          throwOnError: false
+        });
+      }
+      return item.display ? `<div class="katex-display">${item.formula}</div>` : `<code>${item.formula}</code>`;
+    } catch (err) {
+      return item.formula;
+    }
+  });
 
-  if (role === "bot" && spokenText) {
-    const actions = document.createElement("div");
-    actions.className = "msg-actions";
-    const speakBtn = document.createElement("button");
-    speakBtn.className = "speak-btn";
-    speakBtn.textContent = `🔊 Listen (${lang})`;
-    speakBtn.onclick = () => speakText(spokenText, lang);
-    actions.appendChild(speakBtn);
-    div.appendChild(actions);
-  }
-
-  chatBox.appendChild(div);
-
-  // Render LaTeX Math Equations using KaTeX
-  if (window.renderMathInElement) {
-    renderMathInElement(contentDiv, {
-      delimiters: [
-        { left: "$$", right: "$$", display: true },
-        { left: "$", right: "$", display: false },
-      ],
-      throwOnError: false,
-    });
-  }
-
-  chatBox.scrollTop = chatBox.scrollHeight;
-  return div;
+  return parsedHtml;
 }
 
-chatForm.onsubmit = async (e) => {
+function escapeHtml(text) {
+  const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+  return text.replace(/[&<>"']/g, m => map[m]);
+}
+
+// ----------------------------------------------------
+// UI Navigation & Year / Topic Selector
+// ----------------------------------------------------
+function selectYear(year) {
+  state.selectedYear = year;
+  document.querySelectorAll('.year-chip').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.year === year);
+  });
+  document.getElementById('badge-year').textContent = year;
+  populateTopics(year);
+}
+
+function populateTopics(year) {
+  const container = document.getElementById('topics-list');
+  const topics = YEAR_TOPICS[year] || [];
+  container.innerHTML = '';
+
+  topics.forEach((topic, idx) => {
+    const btn = document.createElement('button');
+    btn.className = `topic-chip ${idx === 0 ? 'active' : ''}`;
+    btn.textContent = topic;
+    btn.onclick = () => selectTopic(topic, btn);
+    container.appendChild(btn);
+  });
+
+  if (topics.length > 0) {
+    selectTopic(topics[0]);
+  }
+}
+
+function selectTopic(topic, element = null) {
+  state.selectedTopic = topic;
+  document.querySelectorAll('.topic-chip').forEach(chip => {
+    chip.classList.toggle('active', chip.textContent === topic);
+  });
+  document.getElementById('badge-topic').textContent = topic;
+}
+
+function onLanguageChange() {
+  const select = document.getElementById('lang-select');
+  state.language = select.value;
+}
+
+function onVoiceGenderChange() {
+  const select = document.getElementById('voice-gender');
+  state.voiceGender = select.value;
+}
+
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  sidebar.classList.toggle('open');
+}
+
+// ----------------------------------------------------
+// Authentication Handlers
+// ----------------------------------------------------
+function switchAuthTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+
+  if (tab === 'login') {
+    document.getElementById('tab-login-btn').classList.add('active');
+    document.getElementById('form-login').classList.add('active');
+  } else if (tab === 'signup') {
+    document.getElementById('tab-signup-btn').classList.add('active');
+    document.getElementById('form-signup').classList.add('active');
+  } else if (tab === 'otp') {
+    document.getElementById('tab-otp-btn').classList.add('active');
+    document.getElementById('form-otp').classList.add('active');
+  }
+}
+
+async function handleLogin(e) {
   e.preventDefault();
-  const input = document.getElementById("question-input");
-  const question = input.value.trim();
-  const language = document.getElementById("lang-select").value;
-  const year = document.getElementById("year-select").value;
-  const topic = document.getElementById("topic-select").value;
+  const errorEl = document.getElementById('login-error');
+  errorEl.textContent = '';
 
-  if (!question && !selectedImageFile) return;
-
-  const userThumb = selectedImageFile ? URL.createObjectURL(selectedImageFile) : null;
-  appendMessage("user", question || "📷 Uploaded a math problem image", "", language, userThumb);
-
-  const formData = new FormData();
-  formData.append("question", question);
-  formData.append("language", language);
-  formData.append("year", year);
-  formData.append("topic", topic);
-  if (selectedImageFile) formData.append("questionImage", selectedImageFile);
-
-  input.value = "";
-  document.getElementById("clear-img-btn").click();
-
-  const loadingMsg = appendMessage("bot", "⏳ Scanning & solving step-by-step...");
+  const email = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
 
   try {
-    const res = await fetch(`${API}/api/chat/solve`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${authToken}` },
-      body: formData,
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
     });
-
     const data = await res.json();
-    loadingMsg.remove();
 
     if (!res.ok) {
-      appendMessage("bot", `❌ ${data.error || "Something went wrong."}`);
+      if (data.needsVerification) {
+        document.getElementById('otp-email').value = data.email || email;
+        switchAuthTab('otp');
+        document.getElementById('otp-error').textContent = data.error;
+        return;
+      }
+      errorEl.textContent = data.error || 'Login failed';
       return;
     }
 
-    const safeHTML = DOMPurify.sanitize(
-      marked.parse(
-        `**Problem:** ${data.transcribedProblem}\n\n${data.solutionMarkdown}`
-      )
-    );
-    appendMessage("bot", safeHTML, data.spokenExplanation, language);
+    onAuthSuccess(data.token, data.user);
+  } catch (err) {
+    errorEl.textContent = 'Network error during login.';
+  }
+}
 
-    if (document.getElementById("auto-speak").checked) {
-      speakText(data.spokenExplanation, language);
+async function handleSignup(e) {
+  e.preventDefault();
+  const errorEl = document.getElementById('signup-error');
+  const successEl = document.getElementById('signup-success');
+  errorEl.textContent = '';
+  successEl.textContent = '';
+
+  const name = document.getElementById('signup-name').value;
+  const email = document.getElementById('signup-email').value;
+  const password = document.getElementById('signup-password').value;
+  const year = document.getElementById('signup-year').value;
+  const branch = document.getElementById('signup-branch').value;
+
+  try {
+    const res = await fetch('/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password, year, branch })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      errorEl.textContent = data.error || 'Sign up failed';
+      return;
+    }
+
+    successEl.textContent = data.message;
+    document.getElementById('otp-email').value = email;
+    setTimeout(() => {
+      switchAuthTab('otp');
+    }, 800);
+  } catch (err) {
+    errorEl.textContent = 'Network error during sign up.';
+  }
+}
+
+async function handleVerifyOtp(e) {
+  e.preventDefault();
+  const errorEl = document.getElementById('otp-error');
+  const successEl = document.getElementById('otp-success');
+  errorEl.textContent = '';
+  successEl.textContent = '';
+
+  const email = document.getElementById('otp-email').value;
+  const otp = document.getElementById('otp-code').value;
+
+  try {
+    const res = await fetch('/api/auth/verify-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, otp })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      errorEl.textContent = data.error || 'Verification failed';
+      return;
+    }
+
+    successEl.textContent = data.message;
+    setTimeout(() => {
+      onAuthSuccess(data.token, data.user);
+    }, 600);
+  } catch (err) {
+    errorEl.textContent = 'Network error during OTP verification.';
+  }
+}
+
+async function handleResendOtp() {
+  const email = document.getElementById('otp-email').value;
+  const errorEl = document.getElementById('otp-error');
+  const successEl = document.getElementById('otp-success');
+  errorEl.textContent = '';
+  successEl.textContent = '';
+
+  if (!email) {
+    errorEl.textContent = 'Please enter your email above.';
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/auth/resend-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      errorEl.textContent = data.error || 'Failed to resend code';
+      return;
+    }
+    successEl.textContent = 'New 6-digit OTP sent to your email!';
+  } catch (err) {
+    errorEl.textContent = 'Network error while resending OTP.';
+  }
+}
+
+function onAuthSuccess(token, user) {
+  state.token = token;
+  state.user = user;
+  localStorage.setItem('engimath_token', token);
+
+  document.getElementById('auth-modal').classList.remove('active');
+  updateUserProfileUI(user);
+
+  if (user.year && YEAR_TOPICS[user.year]) {
+    selectYear(user.year);
+  }
+
+  loadChatHistory();
+}
+
+function updateUserProfileUI(user) {
+  if (!user) return;
+  document.getElementById('user-name').textContent = user.name || 'Student';
+  document.getElementById('user-meta').textContent = `${user.year || '1st Year'} • ${user.branch || 'General'}`;
+  document.getElementById('user-avatar').textContent = (user.name || 'S').charAt(0).toUpperCase();
+}
+
+async function checkAuthSession() {
+  if (!state.token) {
+    document.getElementById('auth-modal').classList.add('active');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/auth/me', {
+      headers: { 'Authorization': `Bearer ${state.token}` }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      onAuthSuccess(state.token, data.user);
+    } else {
+      logout();
     }
   } catch (err) {
-    loadingMsg.remove();
-    appendMessage("bot", "❌ Network error. Please check your connection.");
+    console.warn('Session verification error:', err);
   }
-};
+}
+
+function logout() {
+  state.token = null;
+  state.user = null;
+  localStorage.removeItem('engimath_token');
+  document.getElementById('auth-modal').classList.add('active');
+  switchAuthTab('login');
+}
+
+// ----------------------------------------------------
+// Image Scanner & File Upload
+// ----------------------------------------------------
+function triggerImageUpload() {
+  document.getElementById('image-file-input').click();
+}
+
+function handleImageSelection(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+
+  state.selectedImageFile = file;
+
+  const previewTray = document.getElementById('image-preview-tray');
+  const previewImg = document.getElementById('preview-img');
+  const filenameEl = document.getElementById('preview-filename');
+
+  filenameEl.textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    previewImg.src = event.target.result;
+    previewTray.classList.remove('hidden');
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearSelectedImage() {
+  state.selectedImageFile = null;
+  document.getElementById('image-file-input').value = '';
+  document.getElementById('image-preview-tray').classList.add('hidden');
+  document.getElementById('preview-img').src = '';
+}
+
+// ----------------------------------------------------
+// Chat & AI Solving Logic
+// ----------------------------------------------------
+function handleTextareaKeyDown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    document.getElementById('chat-form').requestSubmit();
+  }
+}
+
+function applySamplePrompt(promptText) {
+  const input = document.getElementById('chat-input');
+  input.value = promptText;
+  input.focus();
+}
+
+async function handleChatSubmit(e) {
+  e.preventDefault();
+  if (state.isSolving) return;
+
+  const inputEl = document.getElementById('chat-input');
+  const prompt = inputEl.value.trim();
+  const imageFile = state.selectedImageFile;
+
+  if (!prompt && !imageFile) {
+    alert('Please type a math problem or upload an image.');
+    return;
+  }
+
+  // Render User Message immediately
+  appendUserMessage(prompt, imageFile);
+  inputEl.value = '';
+
+  // Render Loading AI Message
+  const loadingMsgId = appendLoadingAiMessage();
+
+  state.isSolving = true;
+  document.getElementById('send-btn').disabled = true;
+
+  try {
+    const formData = new FormData();
+    if (prompt) formData.append('prompt', prompt);
+    if (imageFile) formData.append('image', imageFile);
+    formData.append('year', state.selectedYear);
+    formData.append('topic', state.selectedTopic);
+    formData.append('language', state.language);
+
+    clearSelectedImage();
+
+    const res = await fetch('/api/chat/solve', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${state.token}`
+      },
+      body: formData
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      updateAiMessage(loadingMsgId, {
+        detectedProblem: 'Error',
+        solutionMarkdown: `**Error:** ${data.error || 'Could not solve the problem.'}`,
+        spokenSummary: 'An error occurred while solving your problem.'
+      });
+      return;
+    }
+
+    updateAiMessage(loadingMsgId, data);
+
+    // Auto-Speak if enabled
+    const autoSpeak = document.getElementById('auto-speak-toggle').checked;
+    if (autoSpeak && data.spokenSummary) {
+      speakText(data.spokenSummary, state.language, state.voiceGender);
+    }
+
+    // Refresh history sidebar
+    loadChatHistory();
+  } catch (err) {
+    console.error('Solve error:', err);
+    updateAiMessage(loadingMsgId, {
+      detectedProblem: 'Network Error',
+      solutionMarkdown: '**Failed to connect to the server.** Please check your internet connection or server logs.',
+      spokenSummary: 'Network connection failed.'
+    });
+  } finally {
+    state.isSolving = false;
+    document.getElementById('send-btn').disabled = false;
+    scrollChatToBottom();
+  }
+}
+
+function appendUserMessage(text, imageFile) {
+  const container = document.getElementById('messages-container');
+  const row = document.createElement('div');
+  row.className = 'message-row user';
+
+  let imageHtml = '';
+  if (imageFile) {
+    const url = URL.createObjectURL(imageFile);
+    imageHtml = `<img src="${url}" class="user-attached-img" alt="Uploaded Math Problem" />`;
+  }
+
+  row.innerHTML = `
+    <div class="message-card">
+      ${imageHtml}
+      ${text ? `<div>${escapeHtml(text)}</div>` : ''}
+    </div>
+    <div class="message-avatar">👤</div>
+  `;
+
+  container.appendChild(row);
+  scrollChatToBottom();
+}
+
+let messageCounter = 0;
+
+function appendLoadingAiMessage() {
+  const container = document.getElementById('messages-container');
+  const id = `ai-msg-${++messageCounter}`;
+  const row = document.createElement('div');
+  row.className = 'message-row ai';
+  row.id = id;
+
+  row.innerHTML = `
+    <div class="message-avatar ai">∑</div>
+    <div class="message-card">
+      <div style="color: var(--text-muted); font-style: italic;">
+        🧠 Transcribing and solving engineering math problem...
+      </div>
+    </div>
+  `;
+
+  container.appendChild(row);
+  scrollChatToBottom();
+  return id;
+}
+
+function updateAiMessage(msgId, data) {
+  const row = document.getElementById(msgId);
+  if (!row) return;
+
+  const { detectedProblem, solutionMarkdown, spokenSummary } = data;
+  const renderedSolution = renderMathMarkdown(solutionMarkdown);
+
+  const card = row.querySelector('.message-card');
+  card.innerHTML = `
+    ${detectedProblem ? `
+      <div class="problem-detected-box">
+        <strong>Detected Math Problem:</strong>
+        <div>${escapeHtml(detectedProblem)}</div>
+      </div>
+    ` : ''}
+
+    <div class="solution-body">
+      ${renderedSolution}
+    </div>
+
+    ${spokenSummary ? `
+      <div class="speech-summary-box">
+        <div class="speech-summary-content">
+          <strong>Audio Explanation:</strong> ${escapeHtml(spokenSummary)}
+        </div>
+        <button class="replay-audio-btn" onclick="speakText('${escapeForAttr(spokenSummary)}', '${state.language}', '${state.voiceGender}')">
+          🔊 Play Voice
+        </button>
+      </div>
+    ` : ''}
+  `;
+
+  scrollChatToBottom();
+}
+
+function escapeForAttr(text) {
+  return text.replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/\n/g, ' ');
+}
+
+function scrollChatToBottom() {
+  const viewport = document.getElementById('chat-viewport');
+  setTimeout(() => {
+    viewport.scrollTop = viewport.scrollHeight;
+  }, 50);
+}
+
+// ----------------------------------------------------
+// Chat History Handling
+// ----------------------------------------------------
+async function loadChatHistory() {
+  if (!state.token) return;
+
+  try {
+    const res = await fetch('/api/chat/history', {
+      headers: { 'Authorization': `Bearer ${state.token}` }
+    });
+    const data = await res.json();
+
+    if (!res.ok || !data.history) return;
+
+    const list = document.getElementById('history-list');
+    list.innerHTML = '';
+
+    if (data.history.length === 0) {
+      list.innerHTML = '<div class="empty-state">No past sessions yet</div>';
+      return;
+    }
+
+    data.history.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'history-item';
+      div.title = item.user_prompt;
+      div.textContent = `${item.has_image ? '📷 ' : ''}${item.user_prompt || 'Math Problem'}`;
+      div.onclick = () => renderHistoricalSession(item);
+      list.appendChild(div);
+    });
+  } catch (err) {
+    console.warn('Failed to load history:', err);
+  }
+}
+
+function renderHistoricalSession(item) {
+  const container = document.getElementById('messages-container');
+
+  // Append user message
+  const userRow = document.createElement('div');
+  userRow.className = 'message-row user';
+  userRow.innerHTML = `
+    <div class="message-card">
+      <div>${escapeHtml(item.user_prompt)}</div>
+    </div>
+    <div class="message-avatar">👤</div>
+  `;
+  container.appendChild(userRow);
+
+  // Append AI message
+  const aiRow = document.createElement('div');
+  aiRow.className = 'message-row ai';
+  aiRow.innerHTML = `
+    <div class="message-avatar ai">∑</div>
+    <div class="message-card">
+      <div class="solution-body">
+        ${renderMathMarkdown(item.ai_solution)}
+      </div>
+      ${item.spoken_summary ? `
+        <div class="speech-summary-box">
+          <div class="speech-summary-content">
+            <strong>Audio Explanation:</strong> ${escapeHtml(item.spoken_summary)}
+          </div>
+          <button class="replay-audio-btn" onclick="speakText('${escapeForAttr(item.spoken_summary)}', '${item.language || state.language}', '${state.voiceGender}')">
+            🔊 Play Voice
+          </button>
+        </div>
+      ` : ''}
+    </div>
+  `;
+  container.appendChild(aiRow);
+  scrollChatToBottom();
+}
+
+async function clearHistory() {
+  if (!state.token) return;
+  if (!confirm('Are you sure you want to clear your mathematics chat history?')) return;
+
+  try {
+    const res = await fetch('/api/chat/history', {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${state.token}` }
+    });
+    if (res.ok) {
+      document.getElementById('history-list').innerHTML = '<div class="empty-state">No past sessions yet</div>';
+      document.getElementById('messages-container').innerHTML = '';
+    }
+  } catch (err) {
+    console.warn('Failed to clear history:', err);
+  }
+}
+
+// ----------------------------------------------------
+// PWA Service Worker Registration
+// ----------------------------------------------------
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(reg => console.log('[PWA] Service Worker registered with scope:', reg.scope))
+      .catch(err => console.warn('[PWA] Service Worker registration failed:', err));
+  });
+}
+
+// Initialization on DOM Loaded
+document.addEventListener('DOMContentLoaded', () => {
+  populateTopics(state.selectedYear);
+  checkAuthSession();
+});

@@ -1,9 +1,9 @@
 {
   "name": "engimath-ai",
   "version": "1.0.0",
-  "description": "Multilingual AI Engineering Mathematics Tutor & Question Scanner (English, Hindi, Marathi)",
-  "main": "server.js",
+  "description": "Full-stack PWA Engineering Mathematics AI Tutor web app",
   "type": "module",
+  "main": "server.js",
   "engines": {
     "node": ">=22.0.0 <27.0.0"
   },
@@ -11,25 +11,14 @@
     "start": "node server.js",
     "dev": "node --watch server.js"
   },
-  "keywords": [
-    "engineering-mathematics",
-    "ai-tutor",
-    "gemini",
-    "antigravity",
-    "pwa",
-    "marathi",
-    "hindi"
-  ],
-  "license": "MIT",
   "dependencies": {
     "@google/genai": "^3.6.1",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.21.1",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
     "multer": "^1.4.5-lts.1",
-    "uuid":"^9.0.0",
-    "nodemailer": "^6.9.15"
+    "nodemailer": "^6.10.0"
   }
 }
