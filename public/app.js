@@ -1039,6 +1039,11 @@ function getOrCreateClientUser(email) {
 }
 
 function onAuthSuccess(token, user) {
+  closeAuthModal();
+  const navName = document.getElementById('nav-user-name');
+  if (navName && user && user.name) navName.textContent = user.name;
+  const navAvatar = document.getElementById('nav-user-avatar');
+  if (navAvatar && user && user.name) navAvatar.textContent = user.name.charAt(0).toUpperCase();
   state.token = token;
   state.user = user;
   localStorage.setItem('engimath_token', token);
@@ -1493,6 +1498,8 @@ async function handleChatSubmit(e) {
 }
 
 function appendUserMessage(text, file, fileType) {
+  const hero = document.getElementById('chat-hero');
+  if (hero) hero.style.display = 'none';
   const container = document.getElementById('messages-container');
   const row = document.createElement('div');
   row.className = 'message-row user';
@@ -1938,3 +1945,87 @@ document.addEventListener('DOMContentLoaded', () => {
   renderPyqGrid();
   checkDesktopUrlParams();
 });
+
+
+// ========================================================
+// CHATGPT INTERFACE & TAB NAVIGATION HANDLERS
+// ========================================================
+function startNewChat() {
+  const container = document.getElementById('messages-container');
+  if (container) container.innerHTML = '';
+  
+  const hero = document.getElementById('chat-hero');
+  if (hero) hero.style.display = 'flex';
+  
+  const input = document.getElementById('chat-input');
+  if (input) {
+    input.value = '';
+    input.focus();
+  }
+  
+  clearSelectedImage();
+  switchMainTab('chat');
+}
+
+function switchMainTab(tabName) {
+  // Update sidebar active button
+  document.querySelectorAll('.sidebar-nav-item').forEach(btn => {
+    btn.classList.remove('active');
+    const onclickStr = btn.getAttribute('onclick') || '';
+    if (onclickStr.includes("'" + tabName + "'")) {
+      btn.classList.add('active');
+    }
+  });
+
+  // Toggle main tab content containers
+  document.querySelectorAll('.main-tab-content').forEach(tab => {
+    tab.classList.remove('active');
+  });
+  
+  const targetTab = document.getElementById('tab-' + tabName);
+  if (targetTab) {
+    targetTab.classList.add('active');
+  }
+
+  // Auto-scroll to top of new tab
+  if (targetTab) targetTab.scrollTop = 0;
+
+  // On mobile screens, close sidebar
+  if (window.innerWidth < 768) {
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar) sidebar.classList.remove('open');
+  }
+}
+
+function toggleModelDropdown() {
+  const menu = document.getElementById('model-dropdown-menu');
+  if (menu) menu.classList.toggle('hidden');
+}
+
+function selectModel(modelName) {
+  const nameEl = document.getElementById('current-model-name');
+  if (nameEl) {
+    const shortName = modelName.split(' ')[0] + ' ' + (modelName.split(' ')[1] || 'Math 4o');
+    nameEl.textContent = shortName;
+  }
+  const menu = document.getElementById('model-dropdown-menu');
+  if (menu) menu.classList.add('hidden');
+}
+
+// Close model dropdown when clicking outside
+window.addEventListener('click', (e) => {
+  if (!e.target.closest('.model-dropdown-container')) {
+    const menu = document.getElementById('model-dropdown-menu');
+    if (menu) menu.classList.add('hidden');
+  }
+});
+
+function openAuthModal() {
+  const modal = document.getElementById('auth-modal');
+  if (modal) modal.classList.add('active');
+}
+
+function closeAuthModal() {
+  const modal = document.getElementById('auth-modal');
+  if (modal) modal.classList.remove('active');
+}
