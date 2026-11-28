@@ -26,6 +26,8 @@
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <!-- html2pdf.js for exporting solutions to PDF -->
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <!-- Tesseract.js for high-accuracy client-side image OCR -->
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
   <!-- AUTH MODAL CONTAINER (Shown when not logged in) -->
@@ -118,6 +120,35 @@
     </div>
   </div>
 
+  <!-- GEMINI API KEY MODAL FOR EXACT LIVE AI OCR & SCANNING -->
+  <div id="apikey-modal" class="auth-overlay">
+    <div class="auth-card" style="max-width: 480px;">
+      <div class="auth-brand">
+        <div class="logo-icon" style="background: rgba(16, 185, 129, 0.2); color: #10b981;">⚡</div>
+        <h2>Exact AI Scanner & Vision</h2>
+        <p class="tagline">Enable live multimodal OCR scanning for uploaded images and PDFs</p>
+      </div>
+
+      <div style="background: var(--bg-primary); padding: 14px; border-radius: 8px; font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1rem; border: 1px solid var(--card-border);">
+        <p>To enable <strong>exact optical recognition and step-by-step solving of single or multiple uploaded questions</strong>, paste your free Google Gemini API key below:</p>
+        <p style="margin-top: 6px;"><a href="https://aistudio.google.com/app/apikey" target="_blank" style="color: var(--accent); font-weight: 600; text-decoration: underline;">👉 Click here to get a free API Key from Google AI Studio</a></p>
+      </div>
+
+      <div class="input-group" style="margin-bottom: 1rem;">
+        <label for="user-gemini-key">Google Gemini API Key</label>
+        <input type="password" id="user-gemini-key" placeholder="AIzaSy..." style="font-family: monospace;">
+      </div>
+
+      <div id="apikey-status" style="font-size: 0.85rem; min-height: 1.2rem; margin-bottom: 0.75rem;"></div>
+
+      <div style="display: flex; gap: 8px;">
+        <button type="button" class="primary-btn" style="flex: 1;" onclick="saveGeminiApiKey()">Save Key</button>
+        <button type="button" class="tool-btn" style="border: 1px solid var(--card-border);" onclick="closeApiKeyModal()">Cancel</button>
+        <button type="button" class="tool-btn" style="color: var(--danger); border: 1px solid var(--card-border);" onclick="clearGeminiApiKey()" title="Remove saved key">Remove</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MAIN APP WRAPPER -->
   <div class="app-container" id="app-container">
     <!-- SIDEBAR -->
@@ -191,6 +222,11 @@
               <option value="Marathi">मराठी (Marathi)</option>
             </select>
           </div>
+
+          <!-- Gemini API Key Button -->
+          <button id="api-key-btn" class="api-key-btn" title="Configure Gemini AI Key for Exact Live OCR Scanning" onclick="openApiKeyModal()">
+            🔑 Live AI Key
+          </button>
 
           <!-- Chatbot Voice Controls -->
           <div class="control-group voice-controls">

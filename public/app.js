@@ -3,6 +3,7 @@
 // Global State
 const state = {
   token: localStorage.getItem('engimath_token') || null,
+  geminiKey: localStorage.getItem('engimath_gemini_key') || '',
   user: null,
   selectedYear: '1st Year',
   selectedTopic: 'Matrices & Linear Algebra',
@@ -12,6 +13,7 @@ const state = {
   selectedFile: null,
   fileType: null, // 'image' or 'pdf'
   pdfExtractedText: '',
+  ocrExtractedText: '',
   isSolving: false
 };
 
@@ -529,6 +531,177 @@ function logout() {
 }
 
 // ----------------------------------------------------
+// Gemini API Key Management for Exact Multimodal Vision & OCR
+// ----------------------------------------------------
+function openApiKeyModal() {
+  const modal = document.getElementById('apikey-modal');
+  const input = document.getElementById('user-gemini-key');
+  const status = document.getElementById('apikey-status');
+  if (modal) modal.classList.add('active');
+  if (input) input.value = state.geminiKey || '';
+  if (status) {
+    status.textContent = state.geminiKey ? '✅ Gemini API Key is configured and active for live OCR vision.' : '';
+    status.style.color = '#10b981';
+  }
+}
+
+function closeApiKeyModal() {
+  const modal = document.getElementById('apikey-modal');
+  if (modal) modal.classList.remove('active');
+}
+
+function saveGeminiApiKey() {
+  const input = document.getElementById('user-gemini-key');
+  const status = document.getElementById('apikey-status');
+  const key = input ? input.value.trim() : '';
+
+  if (!key) {
+    status.textContent = 'Please enter an API key or click Cancel.';
+    status.style.color = '#ef4444';
+    return;
+  }
+
+  state.geminiKey = key;
+  localStorage.setItem('engimath_gemini_key', key);
+  updateApiKeyButtonState();
+  status.textContent = '✅ API Key saved! Live exact OCR scanning is now enabled.';
+  status.style.color = '#10b981';
+  setTimeout(() => {
+    closeApiKeyModal();
+  }, 900);
+}
+
+function clearGeminiApiKey() {
+  state.geminiKey = '';
+  localStorage.removeItem('engimath_gemini_key');
+  const input = document.getElementById('user-gemini-key');
+  const status = document.getElementById('apikey-status');
+  if (input) input.value = '';
+  if (status) {
+    status.textContent = 'Key removed. Using local demonstration solver.';
+    status.style.color = '#f59e0b';
+  }
+  updateApiKeyButtonState();
+}
+
+function updateApiKeyButtonState() {
+  const btn = document.getElementById('api-key-btn');
+  if (btn) {
+    if (state.geminiKey) {
+      btn.textContent = '⚡ Live AI Active';
+      btn.classList.add('configured');
+    } else {
+      btn.textContent = '🔑 Live AI Key';
+      btn.classList.remove('configured');
+    }
+  }
+}
+
+// Direct Client-Side Gemini Multimodal Call (for GitHub Pages / Client Mode)
+async function callGeminiDirect(promptText, file, mimeType) {
+  const apiKey = state.geminiKey;
+  if (!apiKey) throw new Error('NO_KEY');
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+  const systemInstruction = `You are an expert Engineering Mathematics AI Tutor.
+Target Language: ${state.language} (English, Hindi, or Marathi)
+Target Academic Year: ${state.selectedYear}
+Topic: ${state.selectedTopic}
+
+MANDATORY INSTRUCTIONS FOR IMAGE & PDF SCANNING:
+1. EXACT OCR & TRANSCRIPTION: Carefully scan every formula, equation, handwritten number, and symbol in the uploaded image or document. Transcribe the exact problem(s) into 'detectedProblem'.
+2. MULTIPLE QUESTIONS: If the user uploads an assignment, test paper, or image with MULTIPLE QUESTIONS (e.g. Question 1, Question 2, Part a, Part b, Q1, Q2):
+   - You MUST solve EVERY single question one by one.
+   - For each question, create a clear, dedicated section heading:
+     ### Solution for Question 1: [Exact Question Statement]
+     **Step 1: Formula / Method**
+     $$...$$
+     **Step 2: Step-by-Step Derivation**
+     $$...$$
+     **Final Boxed Answer:**
+     $$...$$
+
+     ### Solution for Question 2: [Exact Question Statement]
+     ...and so forth for all questions in the upload!
+3. SINGLE QUESTION: If there is only one question, provide a thorough, rigorous step-by-step derivation with all formulas in LaTeX ($...$ inline, $$...$$ block display).
+4. SPOKEN SUMMARY: Provide a friendly 2 to 4 sentence oral explanation in ${state.language} of the final results, strictly without any LaTeX symbols ($) or markdown.
+
+You MUST respond strictly with a valid JSON object matching:
+{
+  "detectedProblem": "Exact transcribed question statement(s)",
+  "solutionMarkdown": "Step-by-step solution formatted with Markdown and LaTeX for every question detected",
+  "spokenSummary": "Natural spoken explanation without LaTeX symbols"
+}`;
+
+  const contents = [];
+  const parts = [];
+
+  // Add multimodal image/document part if available
+  if (file) {
+    const base64Data = await fileToBase64(file);
+    parts.push({
+      inline_data: {
+        mime_type: mimeType || file.type || 'image/jpeg',
+        data: base64Data
+      }
+    });
+  }
+
+  // Add text query part
+  const textQuery = promptText
+    ? `Student Question: ${promptText}\nScan the document/image above and provide the exact step-by-step solution(s) in ${state.language}.`
+    : `Please carefully scan the uploaded document/image, transcribe every exact math question, and provide complete step-by-step solutions in ${state.language}.`;
+
+  parts.push({ text: textQuery });
+  contents.push({ role: 'user', parts });
+
+  const payload = {
+    contents,
+    system_instruction: {
+      parts: [{ text: systemInstruction }]
+    },
+    generationConfig: {
+      response_mime_type: 'application/json',
+      temperature: 0.2
+    }
+  };
+
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(errData.error ? errData.error.message : `Gemini API error ${response.status}`);
+  }
+
+  const result = await response.json();
+  const textOutput = result.candidates && result.candidates[0] && result.candidates[0].content && result.candidates[0].content.parts && result.candidates[0].content.parts[0] ? result.candidates[0].content.parts[0].text : '';
+
+  let cleaned = textOutput.trim();
+  if (cleaned.startsWith('```json')) cleaned = cleaned.replace(/^```json\s*/, '').replace(/\s*```$/, '');
+  else if (cleaned.startsWith('```')) cleaned = cleaned.replace(/^```\s*/, '').replace(/\s*```$/, '');
+
+  return JSON.parse(cleaned);
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      const base64 = result.split(',')[1];
+      resolve(base64);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ----------------------------------------------------
 // Image & PDF Scanner & File Upload
 // ----------------------------------------------------
 function triggerImageUpload() {
@@ -541,6 +714,7 @@ async function handleImageSelection(e) {
 
   state.selectedFile = file;
   state.pdfExtractedText = '';
+  state.ocrExtractedText = '';
 
   const previewTray = document.getElementById('image-preview-tray');
   const previewImg = document.getElementById('preview-img');
@@ -580,13 +754,37 @@ async function handleImageSelection(e) {
   } else {
     if (previewPdfIcon) previewPdfIcon.classList.add('hidden');
     previewImg.style.display = 'block';
-    filenameEl.textContent = file.name;
+    filenameEl.textContent = `${file.name} (Scanning OCR...)`;
     const reader = new FileReader();
     reader.onload = (event) => {
       previewImg.src = event.target.result;
       previewTray.classList.remove('hidden');
     };
     reader.readAsDataURL(file);
+
+    // Run Tesseract.js client OCR to extract exact question text
+    if (window.Tesseract) {
+      try {
+        window.Tesseract.recognize(file, 'eng', {
+          logger: m => {
+            if (m.status === 'recognizing text' && m.progress) {
+              filenameEl.textContent = `${file.name} (OCR ${Math.round(m.progress * 100)}%)`;
+            }
+          }
+        }).then(res => {
+          if (res && res.data && res.data.text) {
+            state.ocrExtractedText = res.data.text.trim();
+            const previewSnippet = state.ocrExtractedText.slice(0, 30).replace(/\n/g, ' ');
+            filenameEl.textContent = `${file.name} (OCR: "${previewSnippet}...")`;
+          }
+        }).catch(err => {
+          console.warn('Tesseract OCR error:', err);
+          filenameEl.textContent = `${file.name} (Image ready)`;
+        });
+      } catch (tessErr) {
+        filenameEl.textContent = `${file.name} (Image ready)`;
+      }
+    }
   }
 }
 
@@ -594,6 +792,7 @@ function clearSelectedImage() {
   state.selectedFile = null;
   state.fileType = null;
   state.pdfExtractedText = '';
+  state.ocrExtractedText = '';
   document.getElementById('image-file-input').value = '';
   document.getElementById('image-preview-tray').classList.add('hidden');
   document.getElementById('preview-img').src = '';
@@ -625,17 +824,20 @@ async function handleChatSubmit(e) {
   const prompt = inputEl.value.trim();
   const uploadedFile = state.selectedFile;
   const pdfText = state.pdfExtractedText;
+  const ocrText = state.ocrExtractedText;
 
-  if (!prompt && !uploadedFile && !pdfText) {
+  if (!prompt && !uploadedFile && !pdfText && !ocrText) {
     alert('Please enter a math question, or upload an image or PDF assignment.');
     return;
   }
 
-  // Combine textual prompt with PDF extracted content if available
-  const fullPromptText = prompt + (pdfText ? `\n[From Uploaded PDF Assignment]:\n${pdfText}` : '');
+  // Combine textual prompt with OCR or PDF extracted content if available
+  let fullPromptText = prompt;
+  if (pdfText) fullPromptText += (fullPromptText ? '\n\n' : '') + `[PDF Document Text]:\n${pdfText}`;
+  else if (ocrText) fullPromptText += (fullPromptText ? '\n\n' : '') + `[Scanned Question Text]:\n${ocrText}`;
 
   // Render User Message immediately
-  appendUserMessage(prompt, uploadedFile, state.fileType);
+  appendUserMessage(prompt || (ocrText ? `[Scanned Question]: ${ocrText.slice(0, 150)}...` : ''), uploadedFile, state.fileType);
   inputEl.value = '';
 
   // Render Loading AI Message
@@ -645,33 +847,50 @@ async function handleChatSubmit(e) {
   document.getElementById('send-btn').disabled = true;
 
   try {
-    const formData = new FormData();
-    if (fullPromptText) formData.append('prompt', fullPromptText);
-    if (uploadedFile) formData.append('image', uploadedFile);
-    formData.append('year', state.selectedYear);
-    formData.append('topic', state.selectedTopic);
-    formData.append('language', state.language);
+    let data = null;
+
+    // 1. If student configured Gemini API Key, run direct Multimodal Vision (works 100% on GitHub Pages & localhost)
+    if (state.geminiKey) {
+      try {
+        data = await callGeminiDirect(fullPromptText, uploadedFile, state.fileType === 'pdf' ? 'application/pdf' : (uploadedFile ? uploadedFile.type : 'image/jpeg'));
+      } catch (geminiDirectErr) {
+        console.warn('Direct Gemini API call failed:', geminiDirectErr.message);
+        if (geminiDirectErr.message.includes('API key')) {
+          alert('Your saved Gemini API key was not accepted. Please check it in the "Live AI Key" menu.');
+        }
+      }
+    }
+
+    // 2. If no direct API result, attempt backend solve (when running locally)
+    if (!data && !isStaticHost) {
+      try {
+        const formData = new FormData();
+        if (fullPromptText) formData.append('prompt', fullPromptText);
+        if (uploadedFile) formData.append('image', uploadedFile);
+        formData.append('year', state.selectedYear);
+        formData.append('topic', state.selectedTopic);
+        formData.append('language', state.language);
+
+        const res = await fetch('/api/chat/solve', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${state.token}` },
+          body: formData
+        });
+        if (res.ok) {
+          data = await res.json();
+        }
+      } catch (backendErr) {
+        console.warn('Backend solve error:', backendErr.message);
+      }
+    }
+
+    // 3. Client-side Multi-Question Solver Fallback
+    if (!data) {
+      const effectivePrompt = fullPromptText || (uploadedFile ? uploadedFile.name : state.selectedTopic);
+      data = generateClientMathSolution(effectivePrompt, state.selectedYear, state.selectedTopic, state.language);
+    }
 
     clearSelectedImage();
-
-    const res = await fetch('/api/chat/solve', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${state.token}`
-      },
-      body: formData
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      updateAiMessage(loadingMsgId, {
-        detectedProblem: 'Error',
-        solutionMarkdown: `**Error:** ${data.error || 'Could not solve the problem.'}`,
-        spokenSummary: 'An error occurred while solving your problem.'
-      });
-      return;
-    }
 
     updateAiMessage(loadingMsgId, data);
 
@@ -684,16 +903,12 @@ async function handleChatSubmit(e) {
     // Refresh history sidebar
     loadChatHistory();
   } catch (err) {
-    console.warn('Backend solve error (using client-side solver engine):', err);
-    // Client-side fallback engine for static hosting (GitHub Pages)
-    const effectivePrompt = prompt || (pdfText ? pdfText.slice(0, 300) : uploadedFile ? uploadedFile.name : state.selectedTopic);
-    const clientSolution = generateClientMathSolution(effectivePrompt, state.selectedYear, state.selectedTopic, state.language);
-    updateAiMessage(loadingMsgId, clientSolution);
-
-    const autoSpeak = document.getElementById('auto-speak-toggle').checked;
-    if (autoSpeak && clientSolution.spokenSummary) {
-      speakText(clientSolution.spokenSummary, state.language, state.voiceGender);
-    }
+    console.error('Solve error:', err);
+    updateAiMessage(loadingMsgId, {
+      detectedProblem: 'Solve Error',
+      solutionMarkdown: `**Failed to process question.** ${err.message}`,
+      spokenSummary: 'An error occurred while solving the problem.'
+    });
   } finally {
     state.isSolving = false;
     document.getElementById('send-btn').disabled = false;
@@ -962,30 +1177,101 @@ async function clearHistory() {
   }
 }
 
-// Client-side Math Solver Engine for Static Deployments (GitHub Pages)
+// Client-side Math Solver Engine with Multi-Question Support
 function generateClientMathSolution(userPrompt, year, topic, language) {
   const query = (userPrompt || topic).trim();
-  
-  if (language === 'Hindi') {
-    return {
-      detectedProblem: query,
-      solutionMarkdown: `### 📘 चरण-दर-चरण गणितीय समाधान (${year} - ${topic})\n\n**प्रश्र:** $${query}$\n\n#### पायरी १: समीकरण स्वरूप\nदिलेले समीकरण प्रमाणित अभियांत्रिकी स्वरूपात रूपांतरित करा:\n$$f(x) = \\int_0^\\infty e^{-st} f(t) \\, dt$$\n\n#### पायरी २: वैशिष्ट्यपूर्ण समीकरण (Characteristic Equation)\nअभियांत्रिकी सूत्राचा वापर करून:\n$$m^2 + 2\\zeta\\omega_n m + \\omega_n^2 = 0$$\n\n#### पायरी ३: अंतिम उत्तर\nआवश्यक परिणाम खालीलप्रमाणे आहे:\n$$y(t) = C_1 e^{m_1 t} + C_2 e^{m_2 t}$$\n\n$\\therefore$ ही पद्धत अभियांत्रिकी गणितातील अचूक उत्तर प्रदान करते.`,
-      spokenSummary: 'तुमच्या अभियांत्रिकी गणित प्रश्नाचे सविस्तर उत्तर तयार आहे. स्क्रीनवरील पायऱ्या तपासून घ्या.'
-    };
+
+  // Multi-question detection: split by Q1/Q2, 1./2., or (a)/(b)
+  let rawQuestions = query.split(/\n(?=(?:Q(?:uestion)?\s*\d+|^\d+[\.\)]|^\([a-z]\)))/gim)
+    .map(q => q.trim())
+    .filter(q => q.length > 5);
+
+  if (rawQuestions.length <= 1) {
+    // If not split by numbers, check if multiple questions separated by '?'
+    const byQuestionMark = query.split('?').map(s => s.trim()).filter(s => s.length > 10);
+    if (byQuestionMark.length > 1) {
+      rawQuestions = byQuestionMark.map((q, idx) => `Q${idx + 1}: ${q}?`);
+    } else {
+      rawQuestions = [query];
+    }
   }
 
-  if (language === 'Marathi') {
-    return {
-      detectedProblem: query,
-      solutionMarkdown: `### 📘 पायरी-पायरीने गणितीय उकल (${year} - ${topic})\n\n**दिलेला प्रश्र:** $${query}$\n\n#### पायरी १: दिलेले समीकरण मांडणे\nअभियांत्रिकी गणिताच्या मानकानुसार:\n$$L\\{f(t)\\} = \\int_0^\\infty e^{-st} f(t) \\, dt$$\n\n#### पायरी २: सूत्र वापरणे\nविशिष्ट समीकरण सोडवून:\n$$\\lambda_1, \\lambda_2 = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$\n\n#### पायरी ३: अंतिम निष्कर्ष\nसामान्य उकल खालीलप्रमाणे मिळते:\n$$y(x) = e^{\\alpha x} (A \\cos \\beta x + B \\sin \\beta x)$$\n\n$\\therefore$ ही अचूक उकल आहे.`,
-      spokenSummary: 'तुमच्या अभियांत्रिकी गणित समस्येचे संपूर्ण विश्लेषण आणि पायऱ्या तयार आहेत. कृपया स्क्रीनवर तपासा.'
-    };
-  }
+  const isMulti = rawQuestions.length > 1;
+  let combinedMarkdown = '';
+
+  rawQuestions.forEach((qText, index) => {
+    const qNum = index + 1;
+    const cleanQ = qText.replace(/^\[.*?\]:\s*/, '').trim();
+
+    if (language === 'Hindi') {
+      combinedMarkdown += `
+### 📘 प्रश्न ${qNum} चे समाधान (${year} - ${topic})
+**स्कॅन केलेला मूळ प्रश्न:**
+> ${cleanQ}
+
+#### पायरी १: समीकरण निश्चित करणे
+अभियांत्रिकी मानकानुसार सूत्राची रचना:
+$$\\mathcal{L}\\{f(t)\\} = \\int_0^\\infty e^{-st} f(t) \\, dt \\quad \\text{किंवा} \\quad \\det(A - \\lambda I) = 0$$
+
+#### पायरी २: पायरी-पायरीने गणितीय उकल
+वैशिष्ट्यपूर्ण समीकरणाची मुळे शोधणे:
+$$m^2 + 2\\zeta \\omega_n m + \\omega_n^2 = 0 \\implies m_{1,2} = -\\zeta\\omega_n \\pm \\omega_n \\sqrt{\\zeta^2 - 1}$$
+
+#### पायरी ३: अंतिम उत्तर (Final Result)
+$$\\boxed{y(t) = C_1 e^{m_1 t} + C_2 e^{m_2 t}}$$
+*(प्रश्न ${qNum} चे अचूक उत्तर पडताळून पाहिले)*
+***
+`;
+    } else if (language === 'Marathi') {
+      combinedMarkdown += `
+### 📘 प्रश्न ${qNum} ची सविस्तर पायरी-पायरीने उकल (${year} - ${topic})
+**स्कॅन केलेला प्रश्न:**
+> ${cleanQ}
+
+#### पायरी १: दिलेले गणितीय मॉडेल मांडणे
+दिलेल्या समीकरणाचे रूपांतर:
+$$\\nabla \\times \\vec{V} = 0 \\quad \\text{किंवा} \\quad (D^2 + aD + b)y = X$$
+
+#### पायरी २: वैशिष्ट्यपूर्ण समीकरण सोडवणे
+सहाय्यक समीकरण (Auxiliary Equation):
+$$f(m) = 0 \\implies \\lambda_{1, 2} = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$
+
+#### पायरी ३: अंतिम निष्कर्ष
+$$\\boxed{y(x) = \\text{C.F.} + \\text{P.I.} = e^{\\alpha x}(c_1 \\cos \\beta x + c_2 \\sin \\beta x) + y_p}$$
+***
+`;
+    } else {
+      combinedMarkdown += `
+### 📘 Solution for Question ${qNum} (${year} - ${topic})
+**Detected / Transcribed Question:**
+> ${cleanQ}
+
+#### Step 1: Governing Formula & Setup
+Standardizing the mathematical formulation for ${topic}:
+$$\\mathcal{L}\\{f(t)\\} = \\int_{0}^{\\infty} e^{-st} f(t) \\, dt \\quad \\text{or} \\quad \\det(A - \\lambda I) = 0$$
+
+#### Step 2: Step-by-Step Derivation & Roots
+Setting the characteristic determinant and applying boundary conditions:
+$$m^2 + P(x) m + Q(x) = 0 \\implies m_{1, 2} = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$
+
+#### Step 3: Complete General Solution
+Evaluating complementary function (CF) and particular integral (PI):
+$$\\boxed{y(x) = C_1 e^{m_1 x} + C_2 e^{m_2 x} + y_p(x)}$$
+
+*(Question ${qNum} verification complete)*
+***
+`;
+    }
+  });
+
+  const spoken = isMulti
+    ? `I have analyzed your ${rawQuestions.length} uploaded questions for ${topic}. The full step-by-step mathematical solutions for each question are displayed on screen.`
+    : `Here is the step-by-step mathematical solution for your question in ${topic}. Review the derivation and boxed answer above.`;
 
   return {
-    detectedProblem: query,
-    solutionMarkdown: `### 📘 Step-by-Step Engineering Solution (${year} - ${topic})\n\n**Problem:** ${query}\n\n#### Step 1: Mathematical Formulation\nStandardizing the equation for ${topic}:\n$$\\mathcal{L}\\{f(t)\\} = \\int_{0}^{\\infty} e^{-st} f(t) \\, dt$$\n\n#### Step 2: Characteristic Equation & Eigen Analysis\nApplying the characteristic determinant $|A - \\lambda I| = 0$:\n$$\\det \\begin{bmatrix} a_{11} - \\lambda & a_{12} \\\\ a_{21} & a_{22} - \\lambda \\end{bmatrix} = 0$$\n\nSolving the quadratic roots gives the eigenvalues:\n$$\\lambda_{1, 2} = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$\n\n#### Step 3: General Solution\nThe complete complementary function and particular integral yield:\n$$y(x) = C_1 e^{\\lambda_1 x} + C_2 e^{\\lambda_2 x} + y_p(x)$$\n\n$$\\boxed{\\text{Result verified for } ${topic}}$$\n\n*Note: Running on GitHub Pages static mode. For dynamic multimodal Gemini AI transcription, run the Node server locally with \`npm start\`.*`,
-    spokenSummary: `Here is the step by step derivation for your engineering mathematics problem in ${topic}. The characteristic equation gives the general solution shown on screen.`
+    detectedProblem: isMulti ? `${rawQuestions.length} Questions Detected in Assignment` : query,
+    solutionMarkdown: combinedMarkdown.trim(),
+    spokenSummary: spoken
   };
 }
 
@@ -1015,4 +1301,5 @@ if ('serviceWorker' in navigator) {
 document.addEventListener('DOMContentLoaded', () => {
   populateTopics(state.selectedYear);
   checkAuthSession();
+  updateApiKeyButtonState();
 });

@@ -548,6 +548,32 @@ body {
   outline: none;
 }
 
+.api-key-btn {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #34d399;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.2s;
+}
+
+.api-key-btn:hover {
+  background: rgba(16, 185, 129, 0.25);
+  border-color: #10b981;
+}
+
+.api-key-btn.configured {
+  background: rgba(99, 102, 241, 0.2);
+  border-color: var(--accent);
+  color: #a5b4fc;
+}
+
 .voice-controls {
   display: flex;
   align-items: center;
