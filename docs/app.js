@@ -1841,6 +1841,81 @@ $$\\boxed{y(x) = C_1 e^{m_1 x} + C_2 e^{m_2 x} + y_p(x)}$$
 }
 
 // ========================================================
+// CHATGPT-STYLE "OPEN IN DESKTOP" PWA & PROTOCOL BRIDGE
+// ========================================================
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const btn = document.getElementById('install-pwa-btn');
+  if (btn) btn.style.display = 'flex';
+});
+
+function openDesktopBridgeModal(codeParam) {
+  const modal = document.getElementById('desktop-bridge-modal');
+  if (modal) modal.classList.add('active');
+
+  const codeEl = document.getElementById('desktop-bridge-code');
+  if (codeEl) {
+    const params = new URLSearchParams(window.location.search);
+    const code = codeParam || params.get('code') || `ac.1.${Math.random().toString(36).substring(2, 15)}`;
+    codeEl.textContent = `open_in_desktop?code=${code}&path=/api/auth/callback/engimath-desktop`;
+  }
+
+  // Attempt auto protocol trigger after brief delay like ChatGPT
+  setTimeout(() => {
+    launchDesktopProtocol(false);
+  }, 600);
+}
+
+function closeDesktopBridgeModal() {
+  const modal = document.getElementById('desktop-bridge-modal');
+  if (modal) modal.classList.remove('active');
+}
+
+function launchDesktopProtocol(userInitiated = true) {
+  const code = (document.getElementById('desktop-bridge-code') ? document.getElementById('desktop-bridge-code').textContent : 'session');
+  const protocolUrl = `web+engimath://auth?token=${encodeURIComponent(state.token || 'demo')}&state=${encodeURIComponent(code)}`;
+
+  const iframe = document.createElement('iframe');
+  iframe.style.display = 'none';
+  iframe.src = protocolUrl;
+  document.body.appendChild(iframe);
+  setTimeout(() => iframe.remove(), 2000);
+
+  if (userInitiated) {
+    window.location.href = protocolUrl;
+  }
+}
+
+async function triggerPwaInstall() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    if (outcome === 'accepted') {
+      alert('EngiMath AI installed to your desktop successfully!');
+      closeDesktopBridgeModal();
+    }
+    deferredInstallPrompt = null;
+  } else {
+    alert('To install EngiMath AI Desktop:\n1. Look for the "Install" icon (⊕ or 💻) in your browser address bar on top right.\n2. Or click browser menu (⋮) → "Install EngiMath AI" or "Create Shortcut".');
+  }
+}
+
+function continueInBrowser() {
+  closeDesktopBridgeModal();
+  switchView('landing');
+}
+
+function checkDesktopUrlParams() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('open_in_desktop') === 'true' || params.has('code') || window.location.pathname.includes('open_in_desktop')) {
+    openDesktopBridgeModal(params.get('code'));
+  }
+}
+
+// ========================================================
 // PWA SERVICE WORKER REGISTRATION
 // ========================================================
 if ('serviceWorker' in navigator) {
@@ -1861,4 +1936,5 @@ document.addEventListener('DOMContentLoaded', () => {
   renderFormulasGrid();
   renderNotesView();
   renderPyqGrid();
+  checkDesktopUrlParams();
 });

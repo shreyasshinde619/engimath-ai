@@ -1,27 +1,33 @@
 {
-  "name": "EngiMath AI - Engineering Mathematics AI Tutor",
-  "short_name": "EngiMath",
-  "description": "Full-stack Engineering Mathematics AI Tutor with multilingual explanations, LaTeX rendering, and speech synthesis.",
-  "start_url": "/",
-  "id": "/",
-  "scope": "/",
+  "name": "EngiMath AI - Engineering Mathematics AI Portal",
+  "short_name": "EngiMath AI",
+  "description": "Full-stack Engineering Mathematics AI Tutor and Portal with Multilingual Solutions, Formulas, Notes, and Desktop PWA support.",
+  "start_url": "./",
+  "id": "./",
+  "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0f172a",
-  "theme_color": "#4f46e5",
+  "orientation": "any",
+  "background_color": "#0a0f1d",
+  "theme_color": "#6366f1",
   "categories": ["education", "math", "productivity"],
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icon-512.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "protocol_handlers": [
+    {
+      "protocol": "web+engimath",
+      "url": "./?auth_callback=%s"
     }
   ]
 }

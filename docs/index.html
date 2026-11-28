@@ -122,6 +122,35 @@
     </div>
   </div>
 
+  <!-- ==================== CHATGPT-STYLE OPEN IN DESKTOP BRIDGE ==================== -->
+  <div id="desktop-bridge-modal" class="auth-overlay">
+    <div class="chatgpt-desktop-card">
+      <button class="desktop-close-btn" onclick="closeDesktopBridgeModal()" title="Close">✕</button>
+      <div class="desktop-pulse-ring">
+        <div class="desktop-icon-glow">∑</div>
+      </div>
+      <h2 class="desktop-headline">Open in EngiMath AI Desktop</h2>
+      <p class="desktop-subtext">Click <strong>Open</strong> if your browser asks for permission. If you don't have the desktop application installed yet, you can install or launch it below.</p>
+      
+      <div class="desktop-action-group">
+        <button class="desktop-primary-btn" onclick="launchDesktopProtocol()">
+          <span>🚀</span> Open Desktop Application
+        </button>
+        <button id="install-pwa-btn" class="desktop-secondary-btn" onclick="triggerPwaInstall()">
+          <span>💻</span> Install Desktop App
+        </button>
+        <button class="desktop-link-btn" onclick="continueInBrowser()">
+          Stay in Web Browser
+        </button>
+      </div>
+
+      <div class="desktop-code-box">
+        <span class="desktop-code-label">Desktop Auth Bridge State:</span>
+        <div class="desktop-code-value" id="desktop-bridge-code">open_in_desktop?session=active&protocol=web+engimath</div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== GEMINI API KEY MODAL ==================== -->
   <div id="apikey-modal" class="auth-overlay">
     <div class="auth-card" style="max-width: 500px;">
@@ -189,6 +218,11 @@
       </nav>
 
       <div class="header-right">
+        <!-- Open in Desktop App Button (ChatGPT Style) -->
+        <button id="open-desktop-btn" class="desktop-launch-btn" onclick="openDesktopBridgeModal()" title="Open in EngiMath AI Desktop App">
+          💻 Open in Desktop
+        </button>
+
         <!-- Live AI Key button -->
         <button id="api-key-btn" class="api-key-btn" onclick="openApiKeyModal()" title="Connect Live Gemini Vision OCR">
           ⚡ Live AI Key
