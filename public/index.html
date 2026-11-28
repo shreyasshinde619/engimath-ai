@@ -1,1 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EngiMath AI — Engineering Mathematics Tutor</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
 
+  <!-- KaTeX for Engineering Equations -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Marked & DOMPurify for Safe Markdown -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
+
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- AUTH SCREEN -->
+  <div id="auth-screen" class="auth-container">
+    <div class="auth-card">
+      <div class="brand">
+        <span class="logo">∫dx</span>
+        <h1>EngiMath AI</h1>
+        <p>1st Year to Final Year Engineering Maths Tutor (EN • हिं • म)</p>
+      </div>
+
+      <div class="tabs">
+        <button id="tab-login" class="tab active">Login</button>
+        <button id="tab-signup" class="tab">Sign Up</button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form id="login-form" class="form">
+        <input type="email" id="login-email" placeholder="College / Personal Email" required />
+        <input type="password" id="login-password" placeholder="Password" required />
+        <button type="submit" class="btn-primary">Login</button>
+        <button type="button" id="resend-btn" class="btn-link hidden">Resend Verification Email</button>
+      </form>
+
+      <!-- SIGNUP FORM -->
+      <form id="signup-form" class="form hidden">
+        <input type="text" id="signup-name" placeholder="Full Name" required />
+        <input type="email" id="signup-email" placeholder="Email Address" required />
+        <select id="signup-year" required>
+          <option value="1st Year (FE)">1st Year (FE) — Engg Maths I & II</option>
+          <option value="2nd Year (SE)">2nd Year (SE) — Engg Maths III & Discrete</option>
+          <option value="3rd Year (TE)">3rd Year (TE) — Numerical & Probability</option>
+          <option value="Final Year (BE/BTech)">Final Year (BE/BTech) — Optimization & Advanced Math</option>
+        </select>
+        <input type="text" id="signup-branch" placeholder="Branch (e.g., CSE, Mech, Civil, ENTC)" />
+        <input type="password" id="signup-password" placeholder="Password (min 6 chars)" minlength="6" required />
+        <button type="submit" class="btn-primary">Create Account & Verify Email</button>
+      </form>
+
+      <p id="auth-message" class="status-msg"></p>
+    </div>
+  </div>
+
+  <!-- MAIN CHATBOT APP -->
+  <div id="app-screen" class="app-layout hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="logo-sm">∫dx</span>
+        <div>
+          <h2>EngiMath AI</h2>
+          <small id="user-badge">Student</small>
+        </div>
+      </div>
+
+      <div class="controls">
+        <select id="year-select" title="Engineering Year">
+          <option value="1st Year">1st Year</option>
+          <option value="2nd Year">2nd Year</option>
+          <option value="3rd Year">3rd Year</option>
+          <option value="Final Year">Final Year</option>
+        </select>
+
+        <select id="topic-select" title="Math Subject">
+          <option value="Calculus & Differential Equations">Calculus & Diff Eq</option>
+          <option value="Linear Algebra & Matrices">Matrices & Linear Algebra</option>
+          <option value="Laplace & Fourier Transforms">Laplace / Fourier / Z-Transform</option>
+          <option value="Complex Variables & Vector Calculus">Vector & Complex Calculus</option>
+          <option value="Discrete Mathematics & Graph Theory">Discrete Math</option>
+          <option value="Probability, Statistics & Numerical Methods">Probability & Numerical</option>
+        </select>
+
+        <select id="lang-select" title="Explanation Language">
+          <option value="English">English</option>
+          <option value="Hindi">हिंदी (Hindi)</option>
+          <option value="Marathi">मराठी (Marathi)</option>
+        </select>
+
+        <select id="voice-gender" title="Chatbot Voice">
+          <option value="female">👩 Female Voice</option>
+          <option value="male">👨 Male Voice</option>
+        </select>
+
+        <label class="auto-speak-toggle" title="Auto-speak AI replies">
+          <input type="checkbox" id="auto-speak" checked /> 🔊 Auto
+        </label>
+
+        <button id="install-pwa-btn" class="btn-secondary hidden">📲 Install App</button>
+        <button id="logout-btn" class="btn-danger">Logout</button>
+      </div>
+    </header>
+
+    <main id="chat-box" class="chat-box">
+      <div class="msg bot">
+        <div class="msg-content">
+          <strong>Welcome to EngiMath AI!</strong><br />
+          Select your <b>Year</b>, <b>Subject</b>, <b>Language (English / हिंदी / मराठी)</b>, and <b>Voice (Female / Male)</b> above.
+          Type any engineering math question, speak using the mic 🎤, or upload/snap a photo 📷 of a problem to get a step-by-step solution!
+        </div>
+      </div>
+    </main>
+
+    <!-- IMAGE PREVIEW BAR -->
+    <div id="image-preview-bar" class="image-preview-bar hidden">
+      <img id="preview-img" src="" alt="Question Preview" />
+      <span id="preview-name"></span>
+      <button id="clear-img-btn" type="button">✕ Remove</button>
+    </div>
+
+    <!-- INPUT BAR -->
+    <form id="chat-form" class="chat-input-bar">
+      <label class="icon-btn" title="Upload or Capture Question Image">
+        📷
+        <input type="file" id="image-input" accept="image/*" capture="environment" hidden />
+      </label>
+
+      <button type="button" id="mic-btn" class="icon-btn" title="Speak Question">🎤</button>
+
+      <textarea
+        id="question-input"
+        rows="1"
+        placeholder="Ask a math problem (e.g., Find Laplace transform of t*sin(2t))..."
+      ></textarea>
+
+      <button type="button" id="stop-speech-btn" class="icon-btn hidden" title="Stop Speaking">⏹️</button>
+      <button type="submit" id="send-btn" class="btn-primary">Solve ➤</button>
+    </form>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
