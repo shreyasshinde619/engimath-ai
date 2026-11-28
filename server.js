@@ -97,12 +97,15 @@ app.post('/api/auth/signup', async (req, res) => {
       `).run(name.trim(), normalizedEmail, password_hash, year, branch, otp_code, otp_expires_at);
     }
 
-    await sendOtpEmail(normalizedEmail, otp_code, name.trim());
+    const mailResult = await sendOtpEmail(normalizedEmail, otp_code, name.trim());
 
     res.json({
       success: true,
-      message: 'Registration initiated. Verification OTP has been sent to your email.',
-      email: normalizedEmail
+      message: mailResult.simulated
+        ? 'Verification OTP generated! (SMTP not configured in .env: code auto-filled)'
+        : 'Verification OTP has been sent to your email.',
+      email: normalizedEmail,
+      devOtp: mailResult.simulated || mailResult.fallback ? otp_code : undefined
     });
   } catch (error) {
     console.error('Signup error:', error);
@@ -206,9 +209,15 @@ app.post('/api/auth/resend-otp', async (req, res) => {
       user.id
     );
 
-    await sendOtpEmail(normalizedEmail, otp_code, user.name);
+    const mailResult = await sendOtpEmail(normalizedEmail, otp_code, user.name);
 
-    res.json({ success: true, message: 'New verification OTP sent to your email.' });
+    res.json({
+      success: true,
+      message: mailResult.simulated
+        ? 'New verification OTP generated! (SMTP not configured in .env: code auto-filled)'
+        : 'New verification OTP sent to your email.',
+      devOtp: mailResult.simulated || mailResult.fallback ? otp_code : undefined
+    });
   } catch (error) {
     console.error('Resend OTP error:', error);
     res.status(500).json({ error: 'Server error while resending OTP.' });

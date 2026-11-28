@@ -288,8 +288,14 @@ async function handleSignup(e) {
 
     successEl.textContent = data.message;
     document.getElementById('otp-email').value = email;
+    if (data.devOtp) {
+      document.getElementById('otp-code').value = data.devOtp;
+    }
     setTimeout(() => {
       switchAuthTab('otp');
+      if (data.devOtp) {
+        document.getElementById('otp-success').textContent = `Dev mode code: ${data.devOtp}`;
+      }
     }, 800);
   } catch (err) {
     errorEl.textContent = 'Network error during sign up.';
@@ -351,7 +357,12 @@ async function handleResendOtp() {
       errorEl.textContent = data.error || 'Failed to resend code';
       return;
     }
-    successEl.textContent = 'New 6-digit OTP sent to your email!';
+    if (data.devOtp) {
+      document.getElementById('otp-code').value = data.devOtp;
+      successEl.textContent = `Dev mode code: ${data.devOtp}`;
+    } else {
+      successEl.textContent = 'New 6-digit OTP sent to your email!';
+    }
   } catch (err) {
     errorEl.textContent = 'Network error while resending OTP.';
   }
