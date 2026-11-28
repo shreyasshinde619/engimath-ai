@@ -200,6 +200,24 @@ body {
   background: var(--accent-hover);
 }
 
+.guest-btn {
+  background: var(--bg-tertiary);
+  color: var(--text-main);
+  border: 1px dashed var(--card-border);
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  margin-top: 6px;
+  transition: all 0.2s;
+}
+
+.guest-btn:hover {
+  border-color: var(--accent);
+  background: rgba(99, 102, 241, 0.15);
+}
+
 .link-btn {
   background: transparent;
   border: none;
