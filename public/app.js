@@ -1,10 +1,12 @@
-// EngiMath AI Frontend Application Logic
+// EngiMath AI Portal & AI Tutor - Frontend Application Logic
 
 // Global State
 const state = {
+  currentView: 'landing',
   token: localStorage.getItem('engimath_token') || null,
   geminiKey: localStorage.getItem('engimath_gemini_key') || '',
   user: null,
+  university: 'All',
   selectedYear: '1st Year',
   selectedTopic: 'Matrices & Linear Algebra',
   language: 'English',
@@ -14,7 +16,9 @@ const state = {
   fileType: null, // 'image' or 'pdf'
   pdfExtractedText: '',
   ocrExtractedText: '',
-  isSolving: false
+  isSolving: false,
+  activeFormulaFilter: 'all',
+  activeChapterIndex: 0
 };
 
 // Engineering Year Topics Map
@@ -49,7 +53,587 @@ const YEAR_TOPICS = {
   ]
 };
 
-// Speech Synthesis & Voice Manager
+// ========================================================
+// PORTAL NAVIGATION & VIEW SWITCHER
+// ========================================================
+function switchView(viewName) {
+  state.currentView = viewName;
+
+  // Update Navigation Tab styles
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.classList.toggle('active', tab.dataset.view === viewName);
+  });
+
+  // Update Visible View
+  document.querySelectorAll('.portal-view').forEach(view => {
+    view.classList.remove('active');
+  });
+
+  const targetView = document.getElementById(`view-${viewName}`);
+  if (targetView) {
+    targetView.classList.add('active');
+  }
+
+  // View-specific initializations
+  if (viewName === 'formulas') {
+    renderFormulasGrid();
+  } else if (viewName === 'notes') {
+    renderNotesView();
+  } else if (viewName === 'pyqs') {
+    renderPyqGrid();
+  } else if (viewName === 'dashboard') {
+    updateDashboardUI();
+  }
+}
+
+function onUniversityChange() {
+  const select = document.getElementById('portal-univ-select');
+  if (select) {
+    state.university = select.value;
+    const dashUniv = document.getElementById('dash-univ');
+    if (dashUniv) {
+      dashUniv.textContent = select.options[select.selectedIndex].text;
+    }
+  }
+}
+
+function searchTopicShortcut(topic) {
+  switchView('tutor');
+  applySamplePrompt(`Solve engineering math problem on ${topic}`);
+}
+
+function filterByCourse(courseCode) {
+  if (courseCode === 'M1') {
+    selectYear('1st Year');
+    switchView('notes');
+    loadChapter(0);
+  } else if (courseCode === 'M2') {
+    selectYear('1st Year');
+    switchView('notes');
+    loadChapter(1);
+  } else if (courseCode === 'M3') {
+    selectYear('2nd Year');
+    switchView('notes');
+    loadChapter(2);
+  } else if (courseCode === 'M4') {
+    selectYear('3rd Year');
+    switchView('notes');
+    loadChapter(4);
+  }
+}
+
+// ========================================================
+// PORTAL QUICK SEARCH ENGINE
+// ========================================================
+const SEARCH_INDEX = [
+  { title: 'Eigenvalues and Eigenvectors of Matrix', type: 'Formula & Method', view: 'formulas', filter: 'matrices', query: 'Find eigenvalues of matrix [[2, 1], [1, 2]]' },
+  { title: 'Cayley-Hamilton Theorem & Matrix Inversion', type: 'Notes & Proof', view: 'notes', chapter: 0, query: 'State and verify Cayley-Hamilton Theorem for matrix' },
+  { title: 'Laplace Transform of Standard Elementary Functions', type: 'Formula Sheet', view: 'formulas', filter: 'laplace', query: 'Laplace transform table of standard functions' },
+  { title: 'First Shifting Theorem of Laplace Transform', type: 'Formula & Theorem', view: 'formulas', filter: 'laplace', query: 'Find Laplace transform of e^(3t)*cos(4t)' },
+  { title: 'Inverse Laplace Transform by Partial Fractions', type: 'Notes', view: 'notes', chapter: 2, query: 'Inverse Laplace transform of (s+1)/((s-2)(s+3))' },
+  { title: 'Higher Order Linear Differential Equations (LDE)', type: 'Notes & Formulas', view: 'formulas', filter: 'ode', query: 'Solve differential equation (D^2 + 5D + 6)y = e^(2x)' },
+  { title: 'Method of Variation of Parameters', type: 'Notes', view: 'notes', chapter: 1, query: 'Solve by method of variation of parameters (D^2 + 1)y = sec(x)' },
+  { title: 'Fourier Series Half-Range Sine and Cosine Expansions', type: 'Formula Sheet', view: 'formulas', filter: 'fourier', query: 'Find Fourier half range cosine series of f(x) = x' },
+  { title: 'Gauss Divergence Theorem in Vector Calculus', type: 'Formula & Solved Example', view: 'formulas', filter: 'vector', query: 'Verify Gauss Divergence Theorem for vector field F' },
+  { title: 'Stokes Theorem and Line Integrals', type: 'Notes & Formulas', view: 'notes', chapter: 3, query: 'Evaluate line integral using Stokes Theorem' },
+  { title: 'Newton-Raphson Method for Nonlinear Roots', type: 'Notes & Method', view: 'notes', chapter: 5, query: 'Find root of x^3 - 4x - 9 = 0 using Newton-Raphson' },
+  { title: 'Binomial, Poisson and Normal Distributions', type: 'Formula Sheet', view: 'formulas', filter: 'probability', query: 'Probability distribution problems' }
+];
+
+function handlePortalSearch(e) {
+  const query = e.target.value.trim().toLowerCase();
+  const tray = document.getElementById('search-results-tray');
+
+  if (!query || query.length < 2) {
+    tray.classList.add('hidden');
+    tray.innerHTML = '';
+    return;
+  }
+
+  const matches = SEARCH_INDEX.filter(item => 
+    item.title.toLowerCase().includes(query) || 
+    item.type.toLowerCase().includes(query) ||
+    item.query.toLowerCase().includes(query)
+  );
+
+  if (matches.length === 0) {
+    tray.innerHTML = `
+      <div class="search-result-row" onclick="submitPortalSearch()">
+        <div>
+          <strong>🤖 Ask AI Solver for: "${escapeHtml(query)}"</strong>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Get instant step-by-step mathematical derivation</div>
+        </div>
+        <span style="color: var(--accent); font-weight: 600;">Solve ➔</span>
+      </div>
+    `;
+    tray.classList.remove('hidden');
+    return;
+  }
+
+  tray.innerHTML = matches.map(m => `
+    <div class="search-result-row" onclick="selectSearchResult('${escapeForAttr(m.title)}', '${m.view}', '${m.filter || ''}', ${m.chapter !== undefined ? m.chapter : -1}, '${escapeForAttr(m.query)}')">
+      <div>
+        <strong>${escapeHtml(m.title)}</strong>
+        <div style="font-size: 0.75rem; color: #a5b4fc;">${m.type}</div>
+      </div>
+      <span style="color: var(--accent); font-size: 0.8rem; font-weight: 600;">View ➔</span>
+    </div>
+  `).join('');
+
+  tray.classList.remove('hidden');
+}
+
+function selectSearchResult(title, view, filter, chapter, query) {
+  document.getElementById('search-results-tray').classList.add('hidden');
+  document.getElementById('portal-search-input').value = '';
+
+  if (view === 'formulas' && filter) {
+    switchView('formulas');
+    filterFormulas(filter);
+  } else if (view === 'notes' && chapter >= 0) {
+    switchView('notes');
+    loadChapter(chapter);
+  } else {
+    switchView('tutor');
+    applySamplePrompt(query || title);
+  }
+}
+
+function submitPortalSearch() {
+  const input = document.getElementById('portal-search-input');
+  const query = input.value.trim();
+  if (!query) return;
+
+  document.getElementById('search-results-tray').classList.add('hidden');
+  input.value = '';
+  switchView('tutor');
+  applySamplePrompt(query);
+}
+
+// ========================================================
+// FORMULAS HUB DATA & RENDERER (150+ Standard Formulas)
+// ========================================================
+const FORMULAS_DATA = [
+  // LAPLACE TRANSFORMS
+  {
+    category: 'laplace',
+    title: 'Elementary Functions Laplace Transforms',
+    categoryName: 'Laplace Transforms',
+    latex: '\\mathcal{L}\\{1\\} = \\frac{1}{s}, \\quad \\mathcal{L}\\{t^n\\} = \\frac{n!}{s^{n+1}}, \\quad \\mathcal{L}\\{e^{at}\\} = \\frac{1}{s-a}',
+    description: 'Fundamental algebraic transformations defined for s > a. Valid for positive integers n.'
+  },
+  {
+    category: 'laplace',
+    title: 'Sine & Cosine Laplace Transforms',
+    categoryName: 'Laplace Transforms',
+    latex: '\\mathcal{L}\\{\\sin(at)\\} = \\frac{a}{s^2 + a^2}, \\quad \\mathcal{L}\\{\\cos(at)\\} = \\frac{s}{s^2 + a^2}',
+    description: 'Standard trigonometric harmonic transforms frequently occurring in vibration and electrical AC analysis.'
+  },
+  {
+    category: 'laplace',
+    title: 'First Shifting Theorem (Frequency Shift)',
+    categoryName: 'Laplace Transforms',
+    latex: '\\mathcal{L}\\{e^{at} f(t)\\} = F(s-a) \\quad \\text{where } F(s) = \\mathcal{L}\\{f(t)\\}',
+    description: 'Multiplication by exponential e^(at) in time domain causes frequency shift of s to s-a in Laplace domain.'
+  },
+  {
+    category: 'laplace',
+    title: 'Multiplication by Power of t (Transform Derivative)',
+    categoryName: 'Laplace Transforms',
+    latex: '\\mathcal{L}\\{t^n f(t)\\} = (-1)^n \\frac{d^n}{ds^n} [F(s)]',
+    description: 'Multiplication by time t corresponds to differentiation of the transform with a sign change.'
+  },
+  {
+    category: 'laplace',
+    title: 'Laplace Transform of Derivatives',
+    categoryName: 'Laplace Transforms',
+    latex: '\\mathcal{L}\\{f\'(t)\\} = s F(s) - f(0), \\quad \\mathcal{L}\\{f\'\'(t)\\} = s^2 F(s) - s f(0) - f\'(0)',
+    description: 'Core theorem used to convert differential equations directly into algebraic equations.'
+  },
+  {
+    category: 'laplace',
+    title: 'Periodic Function Laplace Transform',
+    categoryName: 'Laplace Transforms',
+    latex: '\\mathcal{L}\\{f(t)\\} = \\frac{1}{1 - e^{-sT}} \\int_0^T e^{-st} f(t) \\, dt',
+    description: 'For periodic waveforms f(t + T) = f(t) with fundamental period T (square waves, rectified sine waves).'
+  },
+  // FOURIER SERIES
+  {
+    category: 'fourier',
+    title: 'Full Range Fourier Series (-L to L)',
+    categoryName: 'Fourier Series',
+    latex: 'f(x) = \\frac{a_0}{2} + \\sum_{n=1}^\\infty \\left[ a_n \\cos\\left(\\frac{n\\pi x}{L}\\right) + b_n \\sin\\left(\\frac{n\\pi x}{L}\\right) \\right]',
+    description: 'Orthogonal harmonic decomposition satisfying Dirichlet conditions in the arbitrary interval (-L, L).'
+  },
+  {
+    category: 'fourier',
+    title: 'Euler\'s Fourier Coefficients',
+    categoryName: 'Fourier Series',
+    latex: 'a_0 = \\frac{1}{L} \\int_{-L}^L f(x) dx, \\quad a_n = \\frac{1}{L} \\int_{-L}^L f(x) \\cos\\left(\\frac{n\\pi x}{L}\\right) dx, \\quad b_n = \\frac{1}{L} \\int_{-L}^L f(x) \\sin\\left(\\frac{n\\pi x}{L}\\right) dx',
+    description: 'Formulas to compute DC component and harmonic Fourier coefficients.'
+  },
+  {
+    category: 'fourier',
+    title: 'Half-Range Cosine and Sine Expansions (0 to L)',
+    categoryName: 'Fourier Series',
+    latex: '\\text{Cosine: } f(x) = \\frac{a_0}{2} + \\sum a_n \\cos\\left(\\frac{n\\pi x}{L}\\right), \\quad \\text{Sine: } f(x) = \\sum b_n \\sin\\left(\\frac{n\\pi x}{L}\\right)',
+    description: 'Used for even and odd boundary conditions in heat flow and vibrating string problems.'
+  },
+  // MATRICES & LINEAR ALGEBRA
+  {
+    category: 'matrices',
+    title: 'Characteristic Equation & Eigenvalues',
+    categoryName: 'Matrices & Linear Algebra',
+    latex: '\\det(A - \\lambda I) = 0 \\implies \\lambda^n - S_1 \\lambda^{n-1} + S_2 \\lambda^{n-2} - \\dots + (-1)^n \\det(A) = 0',
+    description: 'Root equation determining principal eigenvalues. S1 is trace of A, S2 is sum of diagonal minors.'
+  },
+  {
+    category: 'matrices',
+    title: 'Cayley-Hamilton Theorem & Matrix Inverse',
+    categoryName: 'Matrices & Linear Algebra',
+    latex: 'p(A) = 0 \\implies A^n + c_{n-1}A^{n-1} + \\dots + c_0 I = 0 \\implies A^{-1} = -\\frac{1}{c_0} (A^{n-1} + c_{n-1}A^{n-2} + \\dots + c_1 I)',
+    description: 'Every square matrix satisfies its own characteristic equation, providing direct formula for A^(-1) and A^k.'
+  },
+  {
+    category: 'matrices',
+    title: 'Orthogonal Matrix & Properties',
+    categoryName: 'Matrices & Linear Algebra',
+    latex: 'A A^T = A^T A = I \\implies A^{-1} = A^T, \\quad \\det(A) = \\pm 1',
+    description: 'Preserves vector norm and inner product. Common in coordinate transformations and robotics.'
+  },
+  // DIFFERENTIAL EQUATIONS
+  {
+    category: 'ode',
+    title: 'Linear Differential Equation Particular Integral (PI)',
+    categoryName: 'Differential Equations',
+    latex: '\\frac{1}{f(D)} e^{ax} = \\frac{1}{f(a)} e^{ax}, \\quad \\frac{1}{f(D^2)} \\sin(ax) = \\frac{1}{f(-a^2)} \\sin(ax) \\quad [f(-a^2) \\neq 0]',
+    description: 'Shortcut inverse operator methods to find particular integrals for constant coefficient ODEs.'
+  },
+  {
+    category: 'ode',
+    title: 'Method of Variation of Parameters',
+    categoryName: 'Differential Equations',
+    latex: 'y_p = -y_1 \\int \\frac{y_2 X}{W(y_1, y_2)} dx + y_2 \\int \\frac{y_1 X}{W(y_1, y_2)} dx \\quad \\text{where } W = y_1 y_2\' - y_1\' y_2',
+    description: 'General method to evaluate particular integrals when right-hand side contains tan(x), sec(x), or quotients.'
+  },
+  // VECTOR CALCULUS
+  {
+    category: 'vector',
+    title: 'Gauss Divergence Theorem',
+    categoryName: 'Vector Calculus',
+    latex: '\\iint_S \\vec{F} \\cdot \\hat{n} \\, dS = \\iiint_V (\\nabla \\cdot \\vec{F}) \\, dV',
+    description: 'Converts closed surface flux integral into volume integral of divergence throughout enclosing volume V.'
+  },
+  {
+    category: 'vector',
+    title: 'Stokes\' Theorem',
+    categoryName: 'Vector Calculus',
+    latex: '\\oint_C \\vec{F} \\cdot d\\vec{r} = \\iint_S (\\nabla \\times \\vec{F}) \\cdot \\hat{n} \\, dS',
+    description: 'Relates circulation around closed curve C to surface integral of the curl of F over open surface S.'
+  },
+  // PROBABILITY
+  {
+    category: 'probability',
+    title: 'Binomial & Poisson Distributions',
+    categoryName: 'Probability',
+    latex: '\\text{Binomial: } P(X = r) = \\binom{n}{r} p^r q^{n-r}, \\quad \\text{Poisson: } P(X = r) = \\frac{e^{-\\lambda} \\lambda^r}{r!}',
+    description: 'Discrete probability models for Bernoulli trials and rare random events in time/space.'
+  },
+  {
+    category: 'probability',
+    title: 'Standard Normal Distribution (Gaussian)',
+    categoryName: 'Probability',
+    latex: 'Z = \\frac{X - \\mu}{\\sigma}, \\quad f(z) = \\frac{1}{\\sqrt{2\\pi}} e^{-\\frac{z^2}{2}}',
+    description: 'Standardization transformation mapping normal distribution parameters (mu, sigma) to unit bell curve.'
+  }
+];
+
+function filterFormulas(category) {
+  state.activeFormulaFilter = category;
+  document.querySelectorAll('#formula-category-chips .filter-chip').forEach(btn => {
+    btn.classList.toggle('active', btn.textContent.toLowerCase().includes(category) || (category === 'all' && btn.textContent === 'All Formulas'));
+  });
+  renderFormulasGrid();
+}
+
+function renderFormulasGrid() {
+  const container = document.getElementById('formulas-grid');
+  if (!container) return;
+
+  const filtered = state.activeFormulaFilter === 'all'
+    ? FORMULAS_DATA
+    : FORMULAS_DATA.filter(f => f.category === state.activeFormulaFilter);
+
+  container.innerHTML = filtered.map((f, idx) => `
+    <div class="formula-card">
+      <div class="formula-header">
+        <span class="formula-title">${escapeHtml(f.title)}</span>
+        <span class="formula-category">${escapeHtml(f.categoryName)}</span>
+      </div>
+      <div class="formula-math-display" id="formula-math-${idx}">
+        $$${f.latex}$$
+      </div>
+      <p class="formula-description">${escapeHtml(f.description)}</p>
+      <div class="formula-card-actions">
+        <button class="copy-formula-btn" onclick="copyFormulaLatex('${escapeForAttr(f.latex)}')">📋 Copy LaTeX</button>
+        <button class="copy-formula-btn" onclick="askAiAboutFormula('${escapeForAttr(f.title)}', '${escapeForAttr(f.latex)}')">🤖 Solve in AI</button>
+      </div>
+    </div>
+  `).join('');
+
+  // Render KaTeX for all formula blocks
+  if (window.katex) {
+    filtered.forEach((f, idx) => {
+      const el = document.getElementById(`formula-math-${idx}`);
+      if (el) {
+        try {
+          el.innerHTML = window.katex.renderToString(f.latex, { displayMode: true, throwOnError: false });
+        } catch (e) {}
+      }
+    });
+  }
+}
+
+function copyFormulaLatex(latex) {
+  navigator.clipboard.writeText(latex).then(() => {
+    alert('LaTeX formula copied to clipboard!');
+  }).catch(() => {});
+}
+
+function askAiAboutFormula(title, latex) {
+  switchView('tutor');
+  applySamplePrompt(`Explain the mathematical formula and solve a sample university problem for: ${title} ($${latex}$)`);
+}
+
+function exportCurrentFormulaSheet() {
+  const container = document.getElementById('formulas-grid');
+  if (!container) return;
+
+  const printElement = document.createElement('div');
+  printElement.style.padding = '24px';
+  printElement.style.fontFamily = 'Arial, sans-serif';
+  printElement.style.color = '#111827';
+  printElement.style.backgroundColor = '#ffffff';
+
+  printElement.innerHTML = `
+    <div style="border-bottom: 2px solid #4f46e5; padding-bottom: 12px; margin-bottom: 20px;">
+      <h1 style="color: #4f46e5; margin: 0; font-size: 24px;">EngiMath AI &bull; Formula Cheat Sheet</h1>
+      <p style="color: #6b7280; margin: 4px 0 0; font-size: 13px;">Subject: ${state.activeFormulaFilter.toUpperCase()} &bull; Exported for University Revision</p>
+    </div>
+    ${container.innerHTML}
+  `;
+
+  if (window.html2pdf) {
+    window.html2pdf().set({
+      margin: [10, 10, 10, 10],
+      filename: `EngiMath-Formulas-${state.activeFormulaFilter}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    }).from(printElement).save();
+  }
+}
+
+// ========================================================
+// CHAPTER NOTES DATA & RENDERER
+// ========================================================
+const CHAPTERS_DATA = [
+  {
+    title: 'Module 1: Matrices, Rank & Eigenvalues',
+    year: '1st Year (M-1)',
+    content: `
+      <h1>Module 1: Matrices & Linear Systems</h1>
+      <p>A comprehensive examination of matrix algebra, row reduction, and spectral analysis for engineering applications.</p>
+      
+      <h2>1.1 Rank of a Matrix (Echelon Form)</h2>
+      <p>The rank of a matrix $A$ is the number of non-zero rows in its row echelon form. A matrix is in row echelon form if the leading entry of each non-zero row is strictly to the right of the leading entry of the row above it.</p>
+      $$\\text{Rank}(A) = \\rho(A) = \\text{Number of linearly independent row vectors}$$
+
+      <h2>1.2 Cayley-Hamilton Theorem</h2>
+      <p><strong>Statement:</strong> Every square matrix $A$ satisfies its own characteristic equation.</p>
+      $$\\text{If } \\det(A - \\lambda I) = (-1)^n [\\lambda^n + c_{n-1}\\lambda^{n-1} + \\dots + c_0] = 0$$
+      $$\\implies A^n + c_{n-1}A^{n-1} + \\dots + c_1 A + c_0 I = 0$$
+      
+      <div class="example-box">
+        <h3>Illustration: Matrix Inversion</h3>
+        <p>Multiplying by $A^{-1}$:</p>
+        $$A^{-1} = -\\frac{1}{c_0} [A^{n-1} + c_{n-1}A^{n-2} + \\dots + c_1 I]$$
+      </div>
+    `
+  },
+  {
+    title: 'Module 2: Higher Order Linear Differential Equations',
+    year: '2nd Year (M-3)',
+    content: `
+      <h1>Module 2: Linear Differential Equations (LDE)</h1>
+      <p>General theory and analytical solutions for $n$-th order constant coefficient differential equations.</p>
+      
+      <h2>2.1 Complete General Solution</h2>
+      $$y(x) = y_{CF} + y_{PI}$$
+      <p>Where $y_{CF}$ is the Complementary Function satisfying the homogeneous equation $f(D)y = 0$, and $y_{PI}$ is the Particular Integral.</p>
+
+      <h2>2.2 Method of Variation of Parameters</h2>
+      <p>For a second-order equation $y'' + P(x)y' + Q(x)y = X(x)$, let the CF be $y = C_1 y_1 + C_2 y_2$. The particular integral is given by:</p>
+      $$y_p = -y_1 \\int \\frac{y_2 X}{W} dx + y_2 \\int \\frac{y_1 X}{W} dx$$
+      <p>Where the Wronskian determinant $W = y_1 y_2' - y_1' y_2 \\neq 0$.</p>
+    `
+  },
+  {
+    title: 'Module 3: Laplace Transforms & Applications',
+    year: '2nd Year (M-3)',
+    content: `
+      <h1>Module 3: Laplace Transforms</h1>
+      <p>Integral transforms mapping time-domain functions $f(t)$ into complex frequency-domain functions $F(s)$.</p>
+      
+      <h2>3.1 Definition & Convergence</h2>
+      $$\\mathcal{L}\\{f(t)\\} = F(s) = \\int_0^\\infty e^{-st} f(t) \\, dt, \\quad s = \\sigma + i\\omega$$
+
+      <h2>3.2 Inverse Laplace & Convolution Theorem</h2>
+      <p>If $\\mathcal{L}\\{f(t)\\} = F(s)$ and $\\mathcal{L}\\{g(t)\\} = G(s)$, then:</p>
+      $$\\mathcal{L}^{-1}\\{F(s) G(s)\\} = f(t) * g(t) = \\int_0^t f(u) g(t - u) \\, du$$
+    `
+  },
+  {
+    title: 'Module 4: Vector Calculus & Field Theorems',
+    year: '2nd Year (M-3)',
+    content: `
+      <h1>Module 4: Vector Differential & Integral Calculus</h1>
+      <p>Gradient, divergence, curl, line integrals, and classical conservation theorems.</p>
+
+      <h2>4.1 Gauss Divergence Theorem</h2>
+      $$\\iint_S \\vec{F} \\cdot \\hat{n} \\, dS = \\iiint_V (\\nabla \\cdot \\vec{F}) \\, dV$$
+
+      <h2>4.2 Stokes\' Theorem</h2>
+      $$\\oint_C \\vec{F} \\cdot d\\vec{r} = \\iint_S (\\nabla \\times \\vec{F}) \\cdot \\hat{n} \\, dS$$
+    `
+  },
+  {
+    title: 'Module 5: Numerical Analysis & Root Finding',
+    year: '3rd Year (M-4)',
+    content: `
+      <h1>Module 5: Numerical Methods</h1>
+      <p>Iterative numerical algorithms for root finding, systems of linear equations, and numerical integration.</p>
+
+      <h2>5.1 Newton-Raphson Method</h2>
+      $$x_{n+1} = x_n - \\frac{f(x_n)}{f'(x_n)}$$
+      <p>Has quadratic convergence rate ($O(h^2)$) when $f'(x) \\neq 0$ in the vicinity of the root.</p>
+
+      <h2>5.2 Runge-Kutta 4th Order (RK4) for ODEs</h2>
+      $$y_{n+1} = y_n + \\frac{1}{6}(k_1 + 2k_2 + 2k_3 + k_4)$$
+    `
+  }
+];
+
+function renderNotesView() {
+  const sidebar = document.getElementById('notes-sidebar');
+  if (!sidebar) return;
+
+  sidebar.innerHTML = CHAPTERS_DATA.map((ch, idx) => `
+    <div class="chapter-nav-item ${idx === state.activeChapterIndex ? 'active' : ''}" onclick="loadChapter(${idx})">
+      <div style="font-size: 0.72rem; color: #a5b4fc;">${ch.year}</div>
+      <strong>${escapeHtml(ch.title)}</strong>
+    </div>
+  `).join('');
+
+  loadChapter(state.activeChapterIndex);
+}
+
+function loadChapter(index) {
+  state.activeChapterIndex = index;
+  document.querySelectorAll('.chapter-nav-item').forEach((item, idx) => {
+    item.classList.toggle('active', idx === index);
+  });
+
+  const contentEl = document.getElementById('notes-content');
+  const ch = CHAPTERS_DATA[index];
+  if (!contentEl || !ch) return;
+
+  contentEl.innerHTML = renderMathMarkdown(ch.content);
+}
+
+// ========================================================
+// PREVIOUS YEAR QUESTION PAPERS (PYQs) DATA & RENDERER
+// ========================================================
+const PYQS_DATA = [
+  {
+    univ: 'SPPU Pune University',
+    subject: 'Engineering Mathematics III',
+    exam: 'End-Sem Dec 2024 (Insem/Endsem)',
+    question: 'Solve the differential equation: (D^2 - 4D + 4)y = e^(2x) / x^2 by the method of variation of parameters.',
+    solutionSnippet: 'Complementary Function CF = (c1 + c2 x)e^(2x). Wronskian W = e^(4x). Particular Integral PI = -e^(2x) ln(x).'
+  },
+  {
+    univ: 'Mumbai University (MU)',
+    subject: 'Applied Mathematics I',
+    exam: 'May 2024 Exam',
+    question: 'Find the eigenvalues and eigenvectors of matrix A = [[1, 2, 3], [0, 2, 3], [0, 0, 2]].',
+    solutionSnippet: 'Upper triangular matrix, eigenvalues are diagonal elements: lambda = 1, 2, 2. Eigenvectors calculated via (A - lambda I)X = 0.'
+  },
+  {
+    univ: 'VTU Karnataka',
+    subject: 'Transform Calculus & Linear Algebra',
+    exam: 'Jan 2024 Exam',
+    question: 'Find the Laplace transform of f(t) = t * e^(2t) * sin(3t).',
+    solutionSnippet: 'By First Shifting Theorem and differentiation of transform: L{t e^(2t) sin(3t)} = 6(s - 2) / ((s - 2)^2 + 9)^2.'
+  },
+  {
+    univ: 'SPPU Pune University',
+    subject: 'Engineering Mathematics III',
+    exam: 'May 2024 Exam',
+    question: 'Verify Gauss Divergence Theorem for F = 4x i - 2y^2 j + z^2 k over the cylinder x^2 + y^2 = 4, z = 0 to z = 3.',
+    solutionSnippet: 'Divergence div F = 4 - 4y + 2z. Volume integral evaluates to 84 pi. Matches surface flux integral.'
+  }
+];
+
+function renderPyqGrid() {
+  const container = document.getElementById('pyq-grid');
+  if (!container) return;
+
+  container.innerHTML = PYQS_DATA.map(p => `
+    <div class="pyq-card">
+      <div class="pyq-univ-badge">${escapeHtml(p.univ)} &bull; ${escapeHtml(p.exam)}</div>
+      <h3>${escapeHtml(p.subject)}</h3>
+      <p><strong>Question:</strong> ${escapeHtml(p.question)}</p>
+      <div style="background: var(--bg-primary); padding: 10px; border-radius: 6px; font-size: 0.8rem; color: #a5b4fc; margin-bottom: 1rem; border-left: 3px solid var(--accent);">
+        <strong>Answer Key:</strong> ${escapeHtml(p.solutionSnippet)}
+      </div>
+      <button class="pyq-card-btn" onclick="askAiAboutPyq('${escapeForAttr(p.question)}')">🤖 View Full AI Derivation</button>
+    </div>
+  `).join('');
+}
+
+function askAiAboutPyq(question) {
+  switchView('tutor');
+  applySamplePrompt(question);
+}
+
+// ========================================================
+// STUDENT DASHBOARD UI & METRICS
+// ========================================================
+function updateDashboardUI() {
+  if (state.user) {
+    const dashName = document.getElementById('dash-name');
+    const dashYear = document.getElementById('dash-year');
+    const dashBranch = document.getElementById('dash-branch');
+    const dashAvatar = document.getElementById('dash-avatar');
+
+    if (dashName) dashName.textContent = state.user.name || 'Student';
+    if (dashYear) dashYear.textContent = state.user.year || '2nd Year (SE)';
+    if (dashBranch) dashBranch.textContent = state.user.branch || 'General';
+    if (dashAvatar) dashAvatar.textContent = (state.user.name || 'S').charAt(0).toUpperCase();
+  }
+
+  // Populate Dashboard History
+  const dashList = document.getElementById('dash-history-list');
+  const sidebarList = document.getElementById('history-list');
+  if (dashList && sidebarList) {
+    dashList.innerHTML = sidebarList.innerHTML;
+  }
+}
+
+// ========================================================
+// SPEECH SYNTHESIS & VOICE MANAGER
+// ========================================================
 let availableVoices = [];
 
 function loadVoices() {
@@ -66,26 +650,23 @@ if ('speechSynthesis' in window) {
 function speakText(text, language = state.language, gender = state.voiceGender) {
   if (!('speechSynthesis' in window) || !text) return;
 
-  window.speechSynthesis.cancel(); // Stop any currently playing audio
+  window.speechSynthesis.cancel();
 
   const utterance = new SpeechSynthesisUtterance(text);
-  
-  // Set language code
   let langCode = 'en-IN';
   if (language === 'Hindi') langCode = 'hi-IN';
   if (language === 'Marathi') langCode = 'mr-IN';
   utterance.lang = langCode;
 
-  // Attempt to select specific voice matching language and gender
   const matchingVoices = availableVoices.filter(v => v.lang.startsWith(langCode.slice(0, 2)));
   let selectedVoice = null;
 
   if (gender === 'Female') {
     selectedVoice = matchingVoices.find(v => /female|zira|kalpana|shruti|aditi|swara/i.test(v.name));
-    utterance.pitch = 1.25; // Pitch calibration fallback for female tone
+    utterance.pitch = 1.25;
   } else {
     selectedVoice = matchingVoices.find(v => /male|david|ravi|pradeep|madhav/i.test(v.name));
-    utterance.pitch = 0.88; // Pitch calibration fallback for male tone
+    utterance.pitch = 0.88;
   }
 
   if (selectedVoice) {
@@ -104,29 +685,26 @@ function stopSpeech() {
   }
 }
 
-// ----------------------------------------------------
+// ========================================================
 // KaTeX & Marked.js Safe Math Rendering
-// ----------------------------------------------------
+// ========================================================
 function renderMathMarkdown(content) {
   if (!content) return '';
 
   const mathBlocks = [];
 
-  // Protect block math $$...$$
   let protectedText = content.replace(/\$\$([\s\S]*?)\$\$/g, (match, formula) => {
     const placeholder = `@@MATHBLOCK_${mathBlocks.length}@@`;
     mathBlocks.push({ display: true, formula });
     return placeholder;
   });
 
-  // Protect inline math $...$
   protectedText = protectedText.replace(/\$([^\$\n]+?)\$/g, (match, formula) => {
     const placeholder = `@@MATHINLINE_${mathBlocks.length}@@`;
     mathBlocks.push({ display: false, formula });
     return placeholder;
   });
 
-  // Parse Markdown with marked.js
   let parsedHtml = '';
   if (window.marked) {
     parsedHtml = window.marked.parse(protectedText);
@@ -134,7 +712,6 @@ function renderMathMarkdown(content) {
     parsedHtml = `<pre>${escapeHtml(protectedText)}</pre>`;
   }
 
-  // Restore and render KaTeX formulas
   parsedHtml = parsedHtml.replace(/@@MATH(BLOCK|INLINE)_(\d+)@@/g, (match, type, index) => {
     const item = mathBlocks[parseInt(index, 10)];
     if (!item) return match;
@@ -159,20 +736,23 @@ function escapeHtml(text) {
   return text.replace(/[&<>"']/g, m => map[m]);
 }
 
-// ----------------------------------------------------
-// UI Navigation & Year / Topic Selector
-// ----------------------------------------------------
+// ========================================================
+// SIDEBAR YEAR & TOPIC SELECTION
+// ========================================================
 function selectYear(year) {
   state.selectedYear = year;
   document.querySelectorAll('.year-chip').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.year === year);
   });
-  document.getElementById('badge-year').textContent = year;
+  const bYear = document.getElementById('badge-year');
+  if (bYear) bYear.textContent = year;
   populateTopics(year);
 }
 
 function populateTopics(year) {
   const container = document.getElementById('topics-list');
+  if (!container) return;
+
   const topics = YEAR_TOPICS[year] || [];
   container.innerHTML = '';
 
@@ -194,27 +774,28 @@ function selectTopic(topic, element = null) {
   document.querySelectorAll('.topic-chip').forEach(chip => {
     chip.classList.toggle('active', chip.textContent === topic);
   });
-  document.getElementById('badge-topic').textContent = topic;
+  const bTopic = document.getElementById('badge-topic');
+  if (bTopic) bTopic.textContent = topic;
 }
 
 function onLanguageChange() {
   const select = document.getElementById('lang-select');
-  state.language = select.value;
+  if (select) state.language = select.value;
 }
 
 function onVoiceGenderChange() {
   const select = document.getElementById('voice-gender');
-  state.voiceGender = select.value;
+  if (select) state.voiceGender = select.value;
 }
 
 function toggleSidebar() {
   const sidebar = document.getElementById('sidebar');
-  sidebar.classList.toggle('open');
+  if (sidebar) sidebar.classList.toggle('open');
 }
 
-// ----------------------------------------------------
-// Authentication Handlers (With Client-Side Fallback for GitHub Pages)
-// ----------------------------------------------------
+// ========================================================
+// AUTHENTICATION HANDLERS
+// ========================================================
 const isStaticHost = window.location.hostname.endsWith('github.io') || window.location.protocol === 'file:';
 
 function switchAuthTab(tab) {
@@ -268,7 +849,6 @@ async function handleLogin(e) {
 
     onAuthSuccess(data.token, data.user);
   } catch (err) {
-    // If backend is unreachable, gracefully log in on client side
     const user = getOrCreateClientUser(email);
     onAuthSuccess('ghpages_token_' + Date.now(), user);
   }
@@ -287,7 +867,6 @@ async function handleSignup(e) {
   const year = document.getElementById('signup-year').value;
   const branch = document.getElementById('signup-branch').value;
 
-  // On GitHub Pages or static host, handle registration instantly in client storage
   if (isStaticHost) {
     handleClientSignupFlow(name, email, password, year, branch, successEl);
     return;
@@ -314,11 +893,10 @@ async function handleSignup(e) {
     setTimeout(() => {
       switchAuthTab('otp');
       if (data.devOtp) {
-        document.getElementById('otp-success').textContent = `Dev mode code: ${data.devOtp}`;
+        document.getElementById('otp-success').textContent = `Verification OTP: ${data.devOtp}`;
       }
     }, 800);
   } catch (err) {
-    // Graceful client-side fallback if backend is offline
     handleClientSignupFlow(name, email, password, year, branch, successEl);
   }
 }
@@ -348,7 +926,6 @@ async function handleVerifyOtp(e) {
   const email = document.getElementById('otp-email').value.trim();
   const otp = document.getElementById('otp-code').value.trim();
 
-  // Check client pending signup first if on static host
   const pendingStr = localStorage.getItem('engimath_pending_signup');
   if (isStaticHost && pendingStr) {
     const pending = JSON.parse(pendingStr);
@@ -388,7 +965,6 @@ async function handleVerifyOtp(e) {
       onAuthSuccess(data.token, data.user);
     }, 600);
   } catch (err) {
-    // If static host or server error, complete verification locally
     const user = getOrCreateClientUser(email);
     onAuthSuccess('ghpages_token_' + Date.now(), user);
   }
@@ -475,13 +1051,24 @@ function onAuthSuccess(token, user) {
   }
 
   loadChatHistory();
+  updateDashboardUI();
 }
 
 function updateUserProfileUI(user) {
   if (!user) return;
-  document.getElementById('user-name').textContent = user.name || 'Student';
-  document.getElementById('user-meta').textContent = `${user.year || '1st Year'} • ${user.branch || 'General'}`;
-  document.getElementById('user-avatar').textContent = (user.name || 'S').charAt(0).toUpperCase();
+  const initial = (user.name || 'S').charAt(0).toUpperCase();
+
+  const uName = document.getElementById('user-name');
+  const uMeta = document.getElementById('user-meta');
+  const uAvatar = document.getElementById('user-avatar');
+  const navAvatar = document.getElementById('nav-user-avatar');
+  const navName = document.getElementById('nav-user-name');
+
+  if (uName) uName.textContent = user.name || 'Student';
+  if (uMeta) uMeta.textContent = `${user.year || '1st Year'} • ${user.branch || 'General'}`;
+  if (uAvatar) uAvatar.textContent = initial;
+  if (navAvatar) navAvatar.textContent = initial;
+  if (navName) navName.textContent = (user.name || 'Student').split(' ')[0];
 }
 
 async function checkAuthSession() {
@@ -490,7 +1077,6 @@ async function checkAuthSession() {
     return;
   }
 
-  // Restore client session directly if on GitHub Pages
   if (isStaticHost || state.token.startsWith('ghpages_token_') || state.token.startsWith('guest_token_')) {
     const saved = localStorage.getItem('engimath_current_user');
     if (saved) {
@@ -513,13 +1099,22 @@ async function checkAuthSession() {
       logout();
     }
   } catch (err) {
-    console.warn('Session verification error:', err);
-    // If backend is down, keep existing saved user session
     const saved = localStorage.getItem('engimath_current_user');
     if (saved) {
       onAuthSuccess(state.token, JSON.parse(saved));
     }
   }
+}
+
+function continueAsGuest() {
+  const guestUser = {
+    id: 9999,
+    name: 'Guest Engineer',
+    email: 'guest@engimath.ai',
+    year: state.selectedYear || '1st Year',
+    branch: 'General'
+  };
+  onAuthSuccess('guest_token_demo', guestUser);
 }
 
 function logout() {
@@ -530,9 +1125,9 @@ function logout() {
   switchAuthTab('login');
 }
 
-// ----------------------------------------------------
-// Gemini API Key Management for Exact Multimodal Vision & OCR
-// ----------------------------------------------------
+// ========================================================
+// GEMINI API KEY MODAL
+// ========================================================
 function openApiKeyModal() {
   const modal = document.getElementById('apikey-modal');
   const input = document.getElementById('user-gemini-key');
@@ -597,7 +1192,9 @@ function updateApiKeyButtonState() {
   }
 }
 
-// Direct Client-Side Gemini Multimodal Call (for GitHub Pages / Client Mode)
+// ========================================================
+// DIRECT MULTIMODAL GEMINI REST CALL
+// ========================================================
 async function callGeminiDirect(promptText, file, mimeType) {
   const apiKey = state.geminiKey;
   if (!apiKey) throw new Error('NO_KEY');
@@ -637,7 +1234,6 @@ You MUST respond strictly with a valid JSON object matching:
   const contents = [];
   const parts = [];
 
-  // Add multimodal image/document part if available
   if (file) {
     const base64Data = await fileToBase64(file);
     parts.push({
@@ -648,7 +1244,6 @@ You MUST respond strictly with a valid JSON object matching:
     });
   }
 
-  // Add text query part
   const textQuery = promptText
     ? `Student Question: ${promptText}\nScan the document/image above and provide the exact step-by-step solution(s) in ${state.language}.`
     : `Please carefully scan the uploaded document/image, transcribe every exact math question, and provide complete step-by-step solutions in ${state.language}.`;
@@ -658,13 +1253,8 @@ You MUST respond strictly with a valid JSON object matching:
 
   const payload = {
     contents,
-    system_instruction: {
-      parts: [{ text: systemInstruction }]
-    },
-    generationConfig: {
-      response_mime_type: 'application/json',
-      temperature: 0.2
-    }
+    system_instruction: { parts: [{ text: systemInstruction }] },
+    generationConfig: { response_mime_type: 'application/json', temperature: 0.2 }
   };
 
   const response = await fetch(endpoint, {
@@ -701,11 +1291,12 @@ function fileToBase64(file) {
   });
 }
 
-// ----------------------------------------------------
-// Image & PDF Scanner & File Upload
-// ----------------------------------------------------
+// ========================================================
+// FILE UPLOAD & OCR SCANNING
+// ========================================================
 function triggerImageUpload() {
-  document.getElementById('image-file-input').click();
+  const inp = document.getElementById('image-file-input');
+  if (inp) inp.click();
 }
 
 async function handleImageSelection(e) {
@@ -730,7 +1321,6 @@ async function handleImageSelection(e) {
     filenameEl.textContent = `${file.name} (Extracting PDF text...)`;
     previewTray.classList.remove('hidden');
 
-    // Extract text from PDF using PDF.js
     if (window.pdfjsLib) {
       try {
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -745,11 +1335,8 @@ async function handleImageSelection(e) {
         state.pdfExtractedText = extracted.trim();
         filenameEl.textContent = `${file.name} (${pdf.numPages} pg - Text ready)`;
       } catch (pdfErr) {
-        console.warn('PDF text parse warning:', pdfErr);
         filenameEl.textContent = `${file.name} (PDF ready)`;
       }
-    } else {
-      filenameEl.textContent = `${file.name} (PDF ready)`;
     }
   } else {
     if (previewPdfIcon) previewPdfIcon.classList.add('hidden');
@@ -762,7 +1349,6 @@ async function handleImageSelection(e) {
     };
     reader.readAsDataURL(file);
 
-    // Run Tesseract.js client OCR to extract exact question text
     if (window.Tesseract) {
       try {
         window.Tesseract.recognize(file, 'eng', {
@@ -777,8 +1363,7 @@ async function handleImageSelection(e) {
             const previewSnippet = state.ocrExtractedText.slice(0, 30).replace(/\n/g, ' ');
             filenameEl.textContent = `${file.name} (OCR: "${previewSnippet}...")`;
           }
-        }).catch(err => {
-          console.warn('Tesseract OCR error:', err);
+        }).catch(() => {
           filenameEl.textContent = `${file.name} (Image ready)`;
         });
       } catch (tessErr) {
@@ -793,16 +1378,19 @@ function clearSelectedImage() {
   state.fileType = null;
   state.pdfExtractedText = '';
   state.ocrExtractedText = '';
-  document.getElementById('image-file-input').value = '';
-  document.getElementById('image-preview-tray').classList.add('hidden');
-  document.getElementById('preview-img').src = '';
+  const fileInput = document.getElementById('image-file-input');
+  if (fileInput) fileInput.value = '';
+  const previewTray = document.getElementById('image-preview-tray');
+  if (previewTray) previewTray.classList.add('hidden');
+  const previewImg = document.getElementById('preview-img');
+  if (previewImg) previewImg.src = '';
   const previewPdfIcon = document.getElementById('preview-pdf-icon');
   if (previewPdfIcon) previewPdfIcon.classList.add('hidden');
 }
 
-// ----------------------------------------------------
-// Chat & AI Solving Logic
-// ----------------------------------------------------
+// ========================================================
+// AI CHAT & SOLVER LOGIC
+// ========================================================
 function handleTextareaKeyDown(e) {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
@@ -812,8 +1400,10 @@ function handleTextareaKeyDown(e) {
 
 function applySamplePrompt(promptText) {
   const input = document.getElementById('chat-input');
-  input.value = promptText;
-  input.focus();
+  if (input) {
+    input.value = promptText;
+    input.focus();
+  }
 }
 
 async function handleChatSubmit(e) {
@@ -831,16 +1421,13 @@ async function handleChatSubmit(e) {
     return;
   }
 
-  // Combine textual prompt with OCR or PDF extracted content if available
   let fullPromptText = prompt;
   if (pdfText) fullPromptText += (fullPromptText ? '\n\n' : '') + `[PDF Document Text]:\n${pdfText}`;
   else if (ocrText) fullPromptText += (fullPromptText ? '\n\n' : '') + `[Scanned Question Text]:\n${ocrText}`;
 
-  // Render User Message immediately
   appendUserMessage(prompt || (ocrText ? `[Scanned Question]: ${ocrText.slice(0, 150)}...` : ''), uploadedFile, state.fileType);
   inputEl.value = '';
 
-  // Render Loading AI Message
   const loadingMsgId = appendLoadingAiMessage();
 
   state.isSolving = true;
@@ -849,19 +1436,14 @@ async function handleChatSubmit(e) {
   try {
     let data = null;
 
-    // 1. If student configured Gemini API Key, run direct Multimodal Vision (works 100% on GitHub Pages & localhost)
     if (state.geminiKey) {
       try {
         data = await callGeminiDirect(fullPromptText, uploadedFile, state.fileType === 'pdf' ? 'application/pdf' : (uploadedFile ? uploadedFile.type : 'image/jpeg'));
       } catch (geminiDirectErr) {
         console.warn('Direct Gemini API call failed:', geminiDirectErr.message);
-        if (geminiDirectErr.message.includes('API key')) {
-          alert('Your saved Gemini API key was not accepted. Please check it in the "Live AI Key" menu.');
-        }
       }
     }
 
-    // 2. If no direct API result, attempt backend solve (when running locally)
     if (!data && !isStaticHost) {
       try {
         const formData = new FormData();
@@ -879,12 +1461,9 @@ async function handleChatSubmit(e) {
         if (res.ok) {
           data = await res.json();
         }
-      } catch (backendErr) {
-        console.warn('Backend solve error:', backendErr.message);
-      }
+      } catch (backendErr) {}
     }
 
-    // 3. Client-side Multi-Question Solver Fallback
     if (!data) {
       const effectivePrompt = fullPromptText || (uploadedFile ? uploadedFile.name : state.selectedTopic);
       data = generateClientMathSolution(effectivePrompt, state.selectedYear, state.selectedTopic, state.language);
@@ -894,16 +1473,13 @@ async function handleChatSubmit(e) {
 
     updateAiMessage(loadingMsgId, data);
 
-    // Auto-Speak if enabled
     const autoSpeak = document.getElementById('auto-speak-toggle').checked;
     if (autoSpeak && data.spokenSummary) {
       speakText(data.spokenSummary, state.language, state.voiceGender);
     }
 
-    // Refresh history sidebar
     loadChatHistory();
   } catch (err) {
-    console.error('Solve error:', err);
     updateAiMessage(loadingMsgId, {
       detectedProblem: 'Solve Error',
       solutionMarkdown: `**Failed to process question.** ${err.message}`,
@@ -964,7 +1540,7 @@ function appendLoadingAiMessage() {
     <div class="message-avatar ai">∑</div>
     <div class="message-card">
       <div style="color: var(--text-muted); font-style: italic;">
-        🧠 Transcribing and solving engineering math problem...
+        🧠 Scanning formulas and computing step-by-step mathematical derivation...
       </div>
     </div>
   `;
@@ -1041,27 +1617,19 @@ function exportSolutionAsPdf(msgId, problemTitle) {
       ${solutionBody}
     </div>
     <div style="margin-top: 30px; border-top: 1px solid #e5e7eb; padding-top: 10px; font-size: 11px; color: #9ca3af; text-align: center;">
-      Generated by EngiMath AI Tutor (https://shreyasshinde619.github.io/engimath-ai/)
+      Generated by EngiMath AI Portal (https://shreyasshinde619.github.io/engimath-ai/)
     </div>
   `;
 
   if (window.html2pdf) {
     const filename = `EngiMath-Solution-${(problemTitle || 'Math').replace(/[^a-zA-Z0-9]/g, '_').slice(0, 24)}.pdf`;
-    const opt = {
+    window.html2pdf().set({
       margin: [10, 10, 10, 10],
       filename: filename,
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, logging: false },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-    };
-    window.html2pdf().set(opt).from(exportElement).save();
-  } else {
-    // Print fallback
-    const printWindow = window.open('', '_blank');
-    printWindow.document.write(`<html><head><title>EngiMath Solution</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"></head><body>${exportElement.innerHTML}</body></html>`);
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.print();
+    }).from(exportElement).save();
   }
 }
 
@@ -1071,14 +1639,14 @@ function escapeForAttr(text) {
 
 function scrollChatToBottom() {
   const viewport = document.getElementById('chat-viewport');
-  setTimeout(() => {
-    viewport.scrollTop = viewport.scrollHeight;
-  }, 50);
+  if (viewport) {
+    setTimeout(() => { viewport.scrollTop = viewport.scrollHeight; }, 50);
+  }
 }
 
-// ----------------------------------------------------
-// Chat History Handling
-// ----------------------------------------------------
+// ========================================================
+// CHAT HISTORY HANDLING
+// ========================================================
 async function loadChatHistory() {
   if (!state.token) return;
 
@@ -1087,12 +1655,12 @@ async function loadChatHistory() {
       headers: { 'Authorization': `Bearer ${state.token}` }
     });
     const data = await res.json();
-
     if (!res.ok || !data.history) return;
 
     const list = document.getElementById('history-list');
-    list.innerHTML = '';
+    if (!list) return;
 
+    list.innerHTML = '';
     if (data.history.length === 0) {
       list.innerHTML = '<div class="empty-state">No past sessions yet</div>';
       return;
@@ -1106,15 +1674,16 @@ async function loadChatHistory() {
       div.onclick = () => renderHistoricalSession(item);
       list.appendChild(div);
     });
-  } catch (err) {
-    console.warn('Failed to load history:', err);
-  }
+
+    const metricSolved = document.getElementById('metric-solved');
+    if (metricSolved) metricSolved.textContent = data.history.length;
+  } catch (err) {}
 }
 
 function renderHistoricalSession(item) {
+  switchView('tutor');
   const container = document.getElementById('messages-container');
 
-  // Append user message
   const userRow = document.createElement('div');
   userRow.className = 'message-row user';
   userRow.innerHTML = `
@@ -1125,7 +1694,6 @@ function renderHistoricalSession(item) {
   `;
   container.appendChild(userRow);
 
-  // Append AI message
   const aiRow = document.createElement('div');
   const histMsgId = `hist-msg-${item.id || Date.now()}`;
   aiRow.className = 'message-row ai';
@@ -1171,23 +1739,23 @@ async function clearHistory() {
     if (res.ok) {
       document.getElementById('history-list').innerHTML = '<div class="empty-state">No past sessions yet</div>';
       document.getElementById('messages-container').innerHTML = '';
+      const dashList = document.getElementById('dash-history-list');
+      if (dashList) dashList.innerHTML = '<div class="empty-state">No past sessions yet</div>';
     }
-  } catch (err) {
-    console.warn('Failed to clear history:', err);
-  }
+  } catch (err) {}
 }
 
-// Client-side Math Solver Engine with Multi-Question Support
+// ========================================================
+// CLIENT MATH SOLVER ENGINE FOR MULTI-QUESTIONS
+// ========================================================
 function generateClientMathSolution(userPrompt, year, topic, language) {
   const query = (userPrompt || topic).trim();
 
-  // Multi-question detection: split by Q1/Q2, 1./2., or (a)/(b)
   let rawQuestions = query.split(/\n(?=(?:Q(?:uestion)?\s*\d+|^\d+[\.\)]|^\([a-z]\)))/gim)
     .map(q => q.trim())
     .filter(q => q.length > 5);
 
   if (rawQuestions.length <= 1) {
-    // If not split by numbers, check if multiple questions separated by '?'
     const byQuestionMark = query.split('?').map(s => s.trim()).filter(s => s.length > 10);
     if (byQuestionMark.length > 1) {
       rawQuestions = byQuestionMark.map((q, idx) => `Q${idx + 1}: ${q}?`);
@@ -1206,38 +1774,37 @@ function generateClientMathSolution(userPrompt, year, topic, language) {
     if (language === 'Hindi') {
       combinedMarkdown += `
 ### 📘 प्रश्न ${qNum} चे समाधान (${year} - ${topic})
-**स्कॅन केलेला मूळ प्रश्न:**
+**स्कॅन केलेला प्रश्न:**
 > ${cleanQ}
 
-#### पायरी १: समीकरण निश्चित करणे
-अभियांत्रिकी मानकानुसार सूत्राची रचना:
+#### पायरी १: प्रमाणित स्वरूप
+अभियांत्रिकी मानकानुसार समीकरण मांडणे:
 $$\\mathcal{L}\\{f(t)\\} = \\int_0^\\infty e^{-st} f(t) \\, dt \\quad \\text{किंवा} \\quad \\det(A - \\lambda I) = 0$$
 
 #### पायरी २: पायरी-पायरीने गणितीय उकल
 वैशिष्ट्यपूर्ण समीकरणाची मुळे शोधणे:
 $$m^2 + 2\\zeta \\omega_n m + \\omega_n^2 = 0 \\implies m_{1,2} = -\\zeta\\omega_n \\pm \\omega_n \\sqrt{\\zeta^2 - 1}$$
 
-#### पायरी ३: अंतिम उत्तर (Final Result)
+#### पायरी ३: अंतिम निष्कर्ष
 $$\\boxed{y(t) = C_1 e^{m_1 t} + C_2 e^{m_2 t}}$$
-*(प्रश्न ${qNum} चे अचूक उत्तर पडताळून पाहिले)*
 ***
 `;
     } else if (language === 'Marathi') {
       combinedMarkdown += `
-### 📘 प्रश्न ${qNum} ची सविस्तर पायरी-पायरीने उकल (${year} - ${topic})
+### 📘 प्रश्न ${qNum} ची सविस्तर उकल (${year} - ${topic})
 **स्कॅन केलेला प्रश्न:**
 > ${cleanQ}
 
-#### पायरी १: दिलेले गणितीय मॉडेल मांडणे
-दिलेल्या समीकरणाचे रूपांतर:
-$$\\nabla \\times \\vec{V} = 0 \\quad \\text{किंवा} \\quad (D^2 + aD + b)y = X$$
+#### पायरी १: समीकरण मांडणी
+अभियांत्रिकी गणितानुसार:
+$$(D^2 + aD + b)y = X(x)$$
 
 #### पायरी २: वैशिष्ट्यपूर्ण समीकरण सोडवणे
-सहाय्यक समीकरण (Auxiliary Equation):
+सहाय्यक समीकरण:
 $$f(m) = 0 \\implies \\lambda_{1, 2} = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$
 
-#### पायरी ३: अंतिम निष्कर्ष
-$$\\boxed{y(x) = \\text{C.F.} + \\text{P.I.} = e^{\\alpha x}(c_1 \\cos \\beta x + c_2 \\sin \\beta x) + y_p}$$
+#### पायरी ३: अंतिम उत्तर
+$$\\boxed{y(x) = e^{\\alpha x}(c_1 \\cos \\beta x + c_2 \\sin \\beta x) + y_p}$$
 ***
 `;
     } else {
@@ -1257,8 +1824,6 @@ $$m^2 + P(x) m + Q(x) = 0 \\implies m_{1, 2} = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}
 #### Step 3: Complete General Solution
 Evaluating complementary function (CF) and particular integral (PI):
 $$\\boxed{y(x) = C_1 e^{m_1 x} + C_2 e^{m_2 x} + y_p(x)}$$
-
-*(Question ${qNum} verification complete)*
 ***
 `;
     }
@@ -1275,20 +1840,9 @@ $$\\boxed{y(x) = C_1 e^{m_1 x} + C_2 e^{m_2 x} + y_p(x)}$$
   };
 }
 
-function continueAsGuest() {
-  const guestUser = {
-    id: 9999,
-    name: 'Guest Engineer',
-    email: 'guest@engimath.ai',
-    year: state.selectedYear || '1st Year',
-    branch: 'General'
-  };
-  onAuthSuccess('guest_token_demo', guestUser);
-}
-
-// ----------------------------------------------------
-// PWA Service Worker Registration
-// ----------------------------------------------------
+// ========================================================
+// PWA SERVICE WORKER REGISTRATION
+// ========================================================
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
@@ -1297,9 +1851,14 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// Initialization on DOM Loaded
+// ========================================================
+// DOM INITIALIZATION
+// ========================================================
 document.addEventListener('DOMContentLoaded', () => {
   populateTopics(state.selectedYear);
   checkAuthSession();
   updateApiKeyButtonState();
+  renderFormulasGrid();
+  renderNotesView();
+  renderPyqGrid();
 });

@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#4f46e5">
-  <meta name="description" content="Engineering Mathematics AI Tutor with Step-by-Step LaTeX Solutions, Multilingual Voice & Image Scanner">
-  <title>EngiMath AI - Engineering Mathematics AI Tutor</title>
+  <meta name="description" content="EngiMath AI - India's Premier Engineering Mathematics Portal. Free Textbook Solutions, Formulas, Semester Notes, PYQs, and Multilingual AI Problem Scanner.">
+  <title>EngiMath AI - Free Engineering Mathematics Solutions, Formulas, Notes & AI Tutor</title>
   
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icon-192.png">
@@ -15,7 +15,7 @@
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="./styles.css">
 
@@ -24,19 +24,20 @@
   <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
   <!-- PDF.js for parsing student uploaded PDFs -->
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <!-- html2pdf.js for exporting solutions to PDF -->
+  <!-- html2pdf.js for exporting solutions and formulas to PDF -->
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  <!-- Tesseract.js for high-accuracy client-side image OCR -->
+  <!-- Tesseract.js for client-side image OCR -->
   <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
-  <!-- AUTH MODAL CONTAINER (Shown when not logged in) -->
+
+  <!-- ==================== AUTH MODAL OVERLAY ==================== -->
   <div id="auth-modal" class="auth-overlay active">
     <div class="auth-card">
       <div class="auth-brand">
         <div class="logo-icon">∑</div>
         <h1>EngiMath AI</h1>
-        <p class="tagline">Engineering Mathematics AI Tutor</p>
+        <p class="tagline">India's Engineering Mathematics Portal & AI Tutor</p>
       </div>
 
       <div class="auth-tabs">
@@ -48,16 +49,16 @@
       <!-- Sign In Tab Form -->
       <form id="form-login" class="auth-form active" onsubmit="handleLogin(event)">
         <div class="input-group">
-          <label for="login-email">College Email</label>
-          <input type="email" id="login-email" required placeholder="student@college.edu" autocomplete="email">
+          <label for="login-email">College / Personal Email</label>
+          <input type="email" id="login-email" required placeholder="student@engg.edu" autocomplete="email">
         </div>
         <div class="input-group">
           <label for="login-password">Password</label>
           <input type="password" id="login-password" required placeholder="••••••••" autocomplete="current-password">
         </div>
         <div id="login-error" class="error-msg"></div>
-        <button type="submit" class="primary-btn submit-btn" id="login-submit">Sign In</button>
-        <button type="button" class="guest-btn" onclick="continueAsGuest()">🚀 Try Demo / Guest Mode</button>
+        <button type="submit" class="primary-btn submit-btn" id="login-submit">Sign In to Portal</button>
+        <button type="button" class="guest-btn" onclick="continueAsGuest()">🚀 Try Demo / Instant Guest Mode</button>
       </form>
 
       <!-- Sign Up Tab Form -->
@@ -78,10 +79,10 @@
           <div class="input-group">
             <label for="signup-year">Academic Year</label>
             <select id="signup-year">
-              <option value="1st Year">1st Year (FE)</option>
-              <option value="2nd Year">2nd Year (SE)</option>
-              <option value="3rd Year">3rd Year (TE)</option>
-              <option value="Final Year">Final Year (BE)</option>
+              <option value="1st Year">1st Year (FE - M1 & M2)</option>
+              <option value="2nd Year">2nd Year (SE - M3)</option>
+              <option value="3rd Year">3rd Year (TE - M4 / Stats)</option>
+              <option value="Final Year">Final Year (BE - OR / Opt)</option>
             </select>
           </div>
           <div class="input-group">
@@ -98,12 +99,13 @@
         </div>
         <div id="signup-error" class="error-msg"></div>
         <div id="signup-success" class="success-msg"></div>
-        <button type="submit" class="primary-btn submit-btn" id="signup-submit">Create Account & Send OTP</button>
+        <button type="submit" class="primary-btn submit-btn" id="signup-submit">Create Free Student Account</button>
+        <button type="button" class="guest-btn" onclick="continueAsGuest()">🚀 Skip & Enter as Guest</button>
       </form>
 
       <!-- OTP Verification Tab Form -->
       <form id="form-otp" class="auth-form" onsubmit="handleVerifyOtp(event)">
-        <p class="otp-instruction">Enter the 6-digit verification code sent to your email:</p>
+        <p class="otp-instruction">Enter the 6-digit verification code:</p>
         <div class="input-group">
           <label for="otp-email">Email Address</label>
           <input type="email" id="otp-email" required placeholder="student@college.edu">
@@ -114,24 +116,24 @@
         </div>
         <div id="otp-error" class="error-msg"></div>
         <div id="otp-success" class="success-msg"></div>
-        <button type="submit" class="primary-btn submit-btn" id="otp-submit">Verify Account</button>
-        <button type="button" class="link-btn" onclick="handleResendOtp()">Resend OTP Code</button>
+        <button type="submit" class="primary-btn submit-btn" id="otp-submit">Verify & Enter</button>
+        <button type="button" class="link-btn" onclick="handleResendOtp()">Resend Code</button>
       </form>
     </div>
   </div>
 
-  <!-- GEMINI API KEY MODAL FOR EXACT LIVE AI OCR & SCANNING -->
+  <!-- ==================== GEMINI API KEY MODAL ==================== -->
   <div id="apikey-modal" class="auth-overlay">
-    <div class="auth-card" style="max-width: 480px;">
+    <div class="auth-card" style="max-width: 500px;">
       <div class="auth-brand">
         <div class="logo-icon" style="background: rgba(16, 185, 129, 0.2); color: #10b981;">⚡</div>
-        <h2>Exact AI Scanner & Vision</h2>
-        <p class="tagline">Enable live multimodal OCR scanning for uploaded images and PDFs</p>
+        <h2>Live Multimodal OCR Vision</h2>
+        <p class="tagline">Enable direct Gemini 2.5 Flash scanning for handwritten & exam math</p>
       </div>
 
-      <div style="background: var(--bg-primary); padding: 14px; border-radius: 8px; font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1rem; border: 1px solid var(--card-border);">
-        <p>To enable <strong>exact optical recognition and step-by-step solving of single or multiple uploaded questions</strong>, paste your free Google Gemini API key below:</p>
-        <p style="margin-top: 6px;"><a href="https://aistudio.google.com/app/apikey" target="_blank" style="color: var(--accent); font-weight: 600; text-decoration: underline;">👉 Click here to get a free API Key from Google AI Studio</a></p>
+      <div class="key-info-box">
+        <p>To enable <strong>instant real-time vision scanning of uploaded images and PDF question papers</strong>, enter your free Google Gemini API key:</p>
+        <p><a href="https://aistudio.google.com/app/apikey" target="_blank" class="accent-link">👉 Get a free API Key from Google AI Studio (takes 30 seconds)</a></p>
       </div>
 
       <div class="input-group" style="margin-bottom: 1rem;">
@@ -139,164 +141,467 @@
         <input type="password" id="user-gemini-key" placeholder="AIzaSy..." style="font-family: monospace;">
       </div>
 
-      <div id="apikey-status" style="font-size: 0.85rem; min-height: 1.2rem; margin-bottom: 0.75rem;"></div>
+      <div id="apikey-status" class="status-msg"></div>
 
-      <div style="display: flex; gap: 8px;">
-        <button type="button" class="primary-btn" style="flex: 1;" onclick="saveGeminiApiKey()">Save Key</button>
-        <button type="button" class="tool-btn" style="border: 1px solid var(--card-border);" onclick="closeApiKeyModal()">Cancel</button>
-        <button type="button" class="tool-btn" style="color: var(--danger); border: 1px solid var(--card-border);" onclick="clearGeminiApiKey()" title="Remove saved key">Remove</button>
+      <div class="modal-btn-row">
+        <button type="button" class="primary-btn" style="flex: 1;" onclick="saveGeminiApiKey()">Save & Activate</button>
+        <button type="button" class="tool-btn outline-btn" onclick="closeApiKeyModal()">Cancel</button>
+        <button type="button" class="tool-btn danger-btn" onclick="clearGeminiApiKey()">Remove</button>
       </div>
     </div>
   </div>
 
-  <!-- MAIN APP WRAPPER -->
-  <div class="app-container" id="app-container">
-    <!-- SIDEBAR -->
-    <aside class="sidebar" id="sidebar">
-      <div class="brand-header">
-        <div class="logo-wrapper">
-          <span class="logo-symbol">∑</span>
-          <div>
-            <h2>EngiMath AI</h2>
-            <span class="sub-badge">v1.0 PWA</span>
-          </div>
-        </div>
-        <button class="mobile-close-btn" onclick="toggleSidebar()">✕</button>
-      </div>
-
-      <div class="sidebar-section">
-        <label class="section-label">ENGINEERING YEAR</label>
-        <div class="year-selector" id="year-selector">
-          <button class="year-chip active" data-year="1st Year" onclick="selectYear('1st Year')">1st Year (FE)</button>
-          <button class="year-chip" data-year="2nd Year" onclick="selectYear('2nd Year')">2nd Year (SE)</button>
-          <button class="year-chip" data-year="3rd Year" onclick="selectYear('3rd Year')">3rd Year (TE)</button>
-          <button class="year-chip" data-year="Final Year" onclick="selectYear('Final Year')">Final Year (BE)</button>
-        </div>
-      </div>
-
-      <div class="sidebar-section">
-        <label class="section-label">MATH TOPICS</label>
-        <div class="topics-list" id="topics-list">
-          <!-- Dynamic topics populated via app.js based on selected year -->
-        </div>
-      </div>
-
-      <div class="sidebar-section">
-        <div class="section-row">
-          <label class="section-label">PAST SESSIONS</label>
-          <button class="clear-history-btn" title="Clear History" onclick="clearHistory()">Clear</button>
-        </div>
-        <div class="history-list" id="history-list">
-          <div class="empty-state">No past sessions yet</div>
-        </div>
-      </div>
-
-      <div class="user-profile-bar" id="user-profile-bar">
-        <div class="user-avatar" id="user-avatar">?</div>
-        <div class="user-details">
-          <span class="user-name" id="user-name">Student</span>
-          <span class="user-meta" id="user-meta">1st Year</span>
-        </div>
-        <button class="logout-btn" title="Sign Out" onclick="logout()">⎋</button>
-      </div>
-    </aside>
-
-    <!-- MAIN CHAT & SOLVER WORKSPACE -->
-    <main class="main-content">
-      <!-- TOP TOOLBAR -->
-      <header class="top-nav">
-        <div class="nav-left">
-          <button class="menu-toggle-btn" onclick="toggleSidebar()">☰</button>
-          <div class="active-context-badge">
-            <span id="badge-year">1st Year</span> &bull; <span id="badge-topic">Matrices & Linear Algebra</span>
+  <!-- ==================== MAIN PORTAL CONTAINER ==================== -->
+  <div class="portal-wrapper">
+    <!-- SHAALAA-STYLE TOP GLOBAL HEADER -->
+    <header class="portal-header">
+      <div class="header-left">
+        <div class="portal-brand" onclick="switchView('landing')">
+          <span class="brand-symbol">∑</span>
+          <div class="brand-text">
+            <span class="brand-title">EngiMath<span class="brand-highlight">AI</span></span>
+            <span class="brand-subtitle">Shaalaa-Grade Math Portal</span>
           </div>
         </div>
 
-        <div class="nav-controls">
-          <!-- Language Selector -->
-          <div class="control-group">
-            <label for="lang-select">🌐 Language:</label>
-            <select id="lang-select" onchange="onLanguageChange()">
-              <option value="English">English</option>
-              <option value="Hindi">हिंदी (Hindi)</option>
-              <option value="Marathi">मराठी (Marathi)</option>
-            </select>
-          </div>
-
-          <!-- Gemini API Key Button -->
-          <button id="api-key-btn" class="api-key-btn" title="Configure Gemini AI Key for Exact Live OCR Scanning" onclick="openApiKeyModal()">
-            🔑 Live AI Key
-          </button>
-
-          <!-- Chatbot Voice Controls -->
-          <div class="control-group voice-controls">
-            <label for="voice-gender">🗣️ Voice:</label>
-            <select id="voice-gender" onchange="onVoiceGenderChange()">
-              <option value="Female">Female</option>
-              <option value="Male">Male</option>
-            </select>
-
-            <label class="toggle-label" title="Automatically read solution aloud">
-              <input type="checkbox" id="auto-speak-toggle" checked>
-              <span>Auto-Speak</span>
-            </label>
-
-            <button id="stop-voice-btn" class="voice-btn stop" title="Stop speech audio" onclick="stopSpeech()">⏹ Stop</button>
-          </div>
+        <div class="univ-selector-pill">
+          <span class="univ-icon">🏛️</span>
+          <select id="portal-univ-select" onchange="onUniversityChange()">
+            <option value="All">All Universities (SPPU, MU, VTU, AKTU)</option>
+            <option value="SPPU">SPPU Pune University</option>
+            <option value="MU">Mumbai University (MU)</option>
+            <option value="VTU">VTU Karnataka</option>
+            <option value="AKTU">AKTU Uttar Pradesh</option>
+            <option value="Anna">Anna University Tamil Nadu</option>
+            <option value="Autonomous">Autonomous / Deemed Institutes</option>
+          </select>
         </div>
-      </header>
-
-      <!-- CHAT MESSAGE FEED -->
-      <div class="chat-viewport" id="chat-viewport">
-        <!-- WELCOME HERO MESSAGE -->
-        <div class="tutor-hero">
-          <div class="hero-icon">∫ dx</div>
-          <h2>Welcome to your Engineering Mathematics AI Tutor</h2>
-          <p>Ask any engineering math question or upload/snap an image of your textbook or exam problem. Receive full step-by-step LaTeX proofs with speech summaries in English, Hindi, or Marathi.</p>
-          <div class="quick-prompts">
-            <button class="prompt-chip" onclick="applySamplePrompt('Find the eigenvalues and eigenvectors of matrix [[2, 1], [1, 2]].')">Matrix Eigenvalues</button>
-            <button class="prompt-chip" onclick="applySamplePrompt('Solve the differential equation (D^2 + 5D + 6)y = e^(2x).')">Differential Equations</button>
-            <button class="prompt-chip" onclick="applySamplePrompt('Find the Laplace transform of f(t) = t^2 * e^(3t) * sin(2t).')">Laplace Transform</button>
-            <button class="prompt-chip" onclick="applySamplePrompt('Use Gauss-Seidel iteration to solve the system of linear equations.')">Gauss-Seidel Method</button>
-          </div>
-        </div>
-
-        <div class="messages-container" id="messages-container"></div>
       </div>
 
-      <!-- INPUT BAR / SCANNER TRAY -->
-      <div class="input-tray-wrapper">
-        <!-- File Preview Tray (Image or PDF) -->
-        <div id="image-preview-tray" class="image-preview-tray hidden">
-          <div class="preview-card">
-            <img id="preview-img" src="" alt="Math problem upload preview">
-            <div id="preview-pdf-icon" class="preview-pdf-icon hidden">📄 PDF</div>
-            <button class="preview-remove-btn" title="Remove file" onclick="clearSelectedImage()">✕</button>
-          </div>
-          <span class="preview-filename" id="preview-filename">problem.png</span>
+      <!-- PORTAL NAVIGATION TABS -->
+      <nav class="portal-nav-menu">
+        <button class="nav-tab active" data-view="landing" onclick="switchView('landing')">🏠 Home</button>
+        <button class="nav-tab" data-view="dashboard" onclick="switchView('dashboard')">📊 Dashboard</button>
+        <button class="nav-tab" data-view="tutor" onclick="switchView('tutor')">🤖 AI Solver & Scanner</button>
+        <button class="nav-tab" data-view="formulas" onclick="switchView('formulas')">📐 Formulas Hub</button>
+        <button class="nav-tab" data-view="notes" onclick="switchView('notes')">📚 Module Notes</button>
+        <button class="nav-tab" data-view="pyqs" onclick="switchView('pyqs')">📝 Solved Papers</button>
+      </nav>
+
+      <div class="header-right">
+        <!-- Live AI Key button -->
+        <button id="api-key-btn" class="api-key-btn" onclick="openApiKeyModal()" title="Connect Live Gemini Vision OCR">
+          ⚡ Live AI Key
+        </button>
+
+        <!-- User Profile Pill -->
+        <div class="user-pill" onclick="switchView('dashboard')" title="View Student Dashboard">
+          <div class="user-pill-avatar" id="nav-user-avatar">S</div>
+          <span class="user-pill-name" id="nav-user-name">Student</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ======================================================== -->
+    <!-- VIEW 1: LANDING PAGE (Shaalaa.com Inspired Hub) -->
+    <!-- ======================================================== -->
+    <section id="view-landing" class="portal-view active">
+      <!-- HERO BANNER -->
+      <div class="shaalaa-hero">
+        <div class="hero-badge">🎓 Free University Textbook Solutions, Formulas, Notes & AI Problem Solver</div>
+        <h1 class="hero-title">Master Engineering Mathematics with Step-by-Step Clarity</h1>
+        <p class="hero-subtitle">Comprehensive solutions for Engineering Mathematics 1, 2, 3, and 4. Upload textbook photos or PDF question papers to get instant KaTeX proofs, formula sheets, and voice explanations.</p>
+
+        <!-- PORTAL SEARCH BAR -->
+        <div class="portal-search-bar">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="portal-search-input" placeholder="Search any topic, formula, theorem, or question... (e.g. Laplace of e^(3t)*cos(4t), Cayley-Hamilton, Fourier Series)" oninput="handlePortalSearch(event)">
+          <button class="search-submit-btn" onclick="submitPortalSearch()">Search Solutions</button>
+        </div>
+        <div id="search-results-tray" class="search-results-tray hidden"></div>
+
+        <!-- QUICK UNIVERSITY PILLS -->
+        <div class="popular-tags">
+          <span>Popular:</span>
+          <button class="tag-pill" onclick="searchTopicShortcut('Matrices Eigenvalues')">Eigenvalues</button>
+          <button class="tag-pill" onclick="searchTopicShortcut('Laplace Transform')">Laplace Transform</button>
+          <button class="tag-pill" onclick="searchTopicShortcut('Higher Order LDE')">Differential Equations</button>
+          <button class="tag-pill" onclick="searchTopicShortcut('Gauss Divergence Theorem')">Vector Calculus</button>
+          <button class="tag-pill" onclick="searchTopicShortcut('Fourier Series Half-Range')">Fourier Series</button>
+          <button class="tag-pill" onclick="searchTopicShortcut('Probability Distributions')">Probability</button>
+        </div>
+      </div>
+
+      <!-- 4 MAJOR SECTIONS CARDS -->
+      <div class="portal-grid">
+        <div class="portal-card" onclick="switchView('tutor')">
+          <div class="card-icon" style="background: rgba(99, 102, 241, 0.15); color: #6366f1;">🤖</div>
+          <h3>AI Math Solver & OCR Scanner</h3>
+          <p>Scan photos of exam question papers or upload PDF assignments. Get exact step-by-step derivations with KaTeX rendering and PDF download.</p>
+          <span class="card-link">Launch AI Solver ➔</span>
         </div>
 
-        <form class="input-form" id="chat-form" onsubmit="handleChatSubmit(event)">
-          <!-- Hidden file input for camera, image, or PDF assignment upload -->
-          <input type="file" id="image-file-input" accept="image/*,application/pdf,.pdf" class="file-hidden" onchange="handleImageSelection(event)">
+        <div class="portal-card" onclick="switchView('formulas')">
+          <div class="card-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">📐</div>
+          <h3>Engineering Formula Hub</h3>
+          <p>Over 150+ standard formulas for Laplace, Fourier, Calculus, Matrices, Differential Equations, and Vector Calculus with 1-click PDF export.</p>
+          <span class="card-link">Explore Formula Library ➔</span>
+        </div>
 
-          <button type="button" class="tool-btn icon-btn" title="Upload Math Image or PDF Assignment (📷 / 📄)" onclick="triggerImageUpload()">
-            📷 / 📄
-          </button>
+        <div class="portal-card" onclick="switchView('notes')">
+          <div class="card-icon" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b;">📚</div>
+          <h3>Semester Module Notes</h3>
+          <p>Curated chapter-wise theory, proofs, algorithms, and worked-out examples for Engineering Mathematics I, II, III, and IV.</p>
+          <span class="card-link">Read Semester Notes ➔</span>
+        </div>
 
-          <textarea 
-            id="chat-input" 
-            placeholder="Type your engineering math question or upload an image/PDF assignment..."
-            rows="1"
-            onkeydown="handleTextareaKeyDown(event)"></textarea>
-
-          <button type="submit" class="tool-btn send-btn" id="send-btn" title="Solve Problem">
-            <span>Solve</span> ➔
-          </button>
-        </form>
-        <div class="input-hints">Tip: Press Enter to solve. You can upload textbook photos or PDF question papers and export solutions as PDF!</div>
+        <div class="portal-card" onclick="switchView('pyqs')">
+          <div class="card-icon" style="background: rgba(236, 72, 153, 0.15); color: #ec4899;">📝</div>
+          <h3>Solved Question Papers (PYQs)</h3>
+          <p>Verified university examination questions with complete mathematical derivations for SPPU, Mumbai University, VTU, and Anna Univ.</p>
+          <span class="card-link">Practice Past Papers ➔</span>
+        </div>
       </div>
-    </main>
+
+      <!-- SEMESTER MATHEMATICS COURSE TRACKS -->
+      <div class="semester-section">
+        <div class="section-heading">
+          <h2>Engineering Mathematics Curriculum (M-1 to M-4)</h2>
+          <p>Select your semester course to view syllabus, formulas, notes, and solved problems</p>
+        </div>
+
+        <div class="semester-grid">
+          <div class="sem-card" onclick="filterByCourse('M1')">
+            <span class="sem-badge">FE &bull; Semester 1</span>
+            <h3>Engineering Mathematics 1 (M-1)</h3>
+            <p>Matrices, Rank, Linear Systems, Eigenvalues, Differential Calculus, Taylor's Theorem, Complex Numbers & De Moivre.</p>
+            <div class="sem-stats">5 Modules &bull; 42 Formulas &bull; 80+ Solved Examples</div>
+          </div>
+
+          <div class="sem-card" onclick="filterByCourse('M2')">
+            <span class="sem-badge">FE &bull; Semester 2</span>
+            <h3>Engineering Mathematics 2 (M-2)</h3>
+            <p>First Order ODEs, Applications to Electrical & Mechanical Systems, Multiple Integrals, Beta-Gamma Functions, Curve Tracing.</p>
+            <div class="sem-stats">5 Modules &bull; 38 Formulas &bull; 75+ Solved Examples</div>
+          </div>
+
+          <div class="sem-card" onclick="filterByCourse('M3')">
+            <span class="sem-badge">SE &bull; Semester 3</span>
+            <h3>Engineering Mathematics 3 (M-3)</h3>
+            <p>Higher Order LDE, Laplace Transforms, Inverse Laplace, Fourier Series, Fourier Transforms, Vector Differentiation & Integration.</p>
+            <div class="sem-stats">6 Modules &bull; 65 Formulas &bull; 110+ Solved Examples</div>
+          </div>
+
+          <div class="sem-card" onclick="filterByCourse('M4')">
+            <span class="sem-badge">SE/TE &bull; Semester 4</span>
+            <h3>Engineering Mathematics 4 (M-4)</h3>
+            <p>Complex Analysis, Cauchy Integral Formula, Probability Distributions, Sampling Theory, Numerical Methods, Operations Research.</p>
+            <div class="sem-stats">5 Modules &bull; 50 Formulas &bull; 90+ Solved Examples</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- VIEW 2: STUDENT DASHBOARD -->
+    <!-- ======================================================== -->
+    <section id="view-dashboard" class="portal-view">
+      <div class="dashboard-container">
+        <!-- Student Hero Profile Card -->
+        <div class="dash-profile-card">
+          <div class="dash-avatar" id="dash-avatar">S</div>
+          <div class="dash-info">
+            <h2 id="dash-name">Student</h2>
+            <div class="dash-meta">
+              <span id="dash-year">2nd Year (SE)</span> &bull; 
+              <span id="dash-branch">Computer / IT</span> &bull; 
+              <span id="dash-univ">SPPU Pune University</span>
+            </div>
+          </div>
+          <div class="dash-actions">
+            <button class="primary-btn" onclick="switchView('tutor')">🤖 Open AI Solver</button>
+            <button class="tool-btn outline-btn" onclick="logout()">Sign Out</button>
+          </div>
+        </div>
+
+        <!-- 4 Metrics Cards -->
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-num" id="metric-solved">12</div>
+            <div class="metric-label">Problems Solved</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num">150+</div>
+            <div class="metric-label">Formulas Available</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num">88%</div>
+            <div class="metric-label">Semester Preparedness</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num">3</div>
+            <div class="metric-label">Languages Supported</div>
+          </div>
+        </div>
+
+        <!-- Syllabus Progress Tracker -->
+        <div class="dash-card">
+          <h3>📘 Mathematics Syllabus Progress Tracker</h3>
+          <div class="progress-list">
+            <div class="progress-item">
+              <div class="progress-header">
+                <span>Linear Differential Equations (LDE)</span>
+                <span>85%</span>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" style="width: 85%;"></div></div>
+            </div>
+            <div class="progress-item">
+              <div class="progress-header">
+                <span>Laplace Transforms & Inverse Transforms</span>
+                <span>92%</span>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" style="width: 92%;"></div></div>
+            </div>
+            <div class="progress-item">
+              <div class="progress-header">
+                <span>Fourier Series & Half-Range Expansions</span>
+                <span>70%</span>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" style="width: 70%;"></div></div>
+            </div>
+            <div class="progress-item">
+              <div class="progress-header">
+                <span>Vector Calculus (Stokes' & Divergence)</span>
+                <span>60%</span>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" style="width: 60%;"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Solved Questions -->
+        <div class="dash-card">
+          <div class="section-row">
+            <h3>🕒 Recent AI Solved Questions</h3>
+            <button class="clear-history-btn" onclick="clearHistory()">Clear History</button>
+          </div>
+          <div id="dash-history-list" class="dash-history-list">
+            <div class="empty-state">No solved sessions yet. Use the AI Solver to ask a question!</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- VIEW 3: FORMULAS HUB (Interactive Cheat-Sheets & Export) -->
+    <!-- ======================================================== -->
+    <section id="view-formulas" class="portal-view">
+      <div class="view-header">
+        <div>
+          <h2>📐 Engineering Mathematics Formula Cheat-Sheets</h2>
+          <p>Standard university exam formulas rendered in KaTeX. Copy LaTeX syntax or export as PDF.</p>
+        </div>
+        <div class="view-actions">
+          <button class="pdf-export-btn" onclick="exportCurrentFormulaSheet()">📥 Export Formula Sheet (PDF)</button>
+        </div>
+      </div>
+
+      <!-- Formula Filter Chips -->
+      <div class="filter-chips-row" id="formula-category-chips">
+        <button class="filter-chip active" onclick="filterFormulas('all')">All Formulas</button>
+        <button class="filter-chip" onclick="filterFormulas('laplace')">Laplace Transforms</button>
+        <button class="filter-chip" onclick="filterFormulas('fourier')">Fourier Series</button>
+        <button class="filter-chip" onclick="filterFormulas('matrices')">Matrices & Linear Algebra</button>
+        <button class="filter-chip" onclick="filterFormulas('ode')">Differential Equations</button>
+        <button class="filter-chip" onclick="filterFormulas('vector')">Vector Calculus</button>
+        <button class="filter-chip" onclick="filterFormulas('probability')">Probability & Distributions</button>
+      </div>
+
+      <div class="formulas-grid" id="formulas-grid">
+        <!-- Dynamically rendered via app.js with KaTeX formulas -->
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- VIEW 4: MODULE NOTES & EXPLANATIONS -->
+    <!-- ======================================================== -->
+    <section id="view-notes" class="portal-view">
+      <div class="view-header">
+        <div>
+          <h2>📚 Semester Mathematics Chapter Notes</h2>
+          <p>Detailed explanations, mathematical definitions, standard algorithms, and solved illustrations.</p>
+        </div>
+      </div>
+
+      <div class="notes-layout">
+        <aside class="notes-sidebar" id="notes-sidebar">
+          <!-- Populated dynamically via app.js -->
+        </aside>
+        <div class="notes-content" id="notes-content">
+          <!-- Active chapter content rendered with KaTeX -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- VIEW 5: SOLVED PAPERS (PYQs) -->
+    <!-- ======================================================== -->
+    <section id="view-pyqs" class="portal-view">
+      <div class="view-header">
+        <div>
+          <h2>📝 University Previous Year Solved Papers (PYQs)</h2>
+          <p>Official questions from SPPU, Mumbai University, VTU, and Anna Univ solved step-by-step.</p>
+        </div>
+      </div>
+
+      <div class="pyq-grid" id="pyq-grid">
+        <!-- Populated via app.js -->
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- VIEW 6: AI MATH TUTOR & SCANNER WORKSPACE -->
+    <!-- ======================================================== -->
+    <section id="view-tutor" class="portal-view">
+      <div class="app-container">
+        <!-- SIDEBAR -->
+        <aside class="sidebar" id="sidebar">
+          <div class="brand-header">
+            <div class="logo-wrapper">
+              <span class="logo-symbol">∑</span>
+              <div>
+                <h2>AI Tutor</h2>
+                <span class="sub-badge">v2.0 Vision</span>
+              </div>
+            </div>
+            <button class="mobile-close-btn" onclick="toggleSidebar()">✕</button>
+          </div>
+
+          <div class="sidebar-section">
+            <label class="section-label">ENGINEERING YEAR</label>
+            <div class="year-selector" id="year-selector">
+              <button class="year-chip active" data-year="1st Year" onclick="selectYear('1st Year')">1st Year (FE)</button>
+              <button class="year-chip" data-year="2nd Year" onclick="selectYear('2nd Year')">2nd Year (SE)</button>
+              <button class="year-chip" data-year="3rd Year" onclick="selectYear('3rd Year')">3rd Year (TE)</button>
+              <button class="year-chip" data-year="Final Year" onclick="selectYear('Final Year')">Final Year (BE)</button>
+            </div>
+          </div>
+
+          <div class="sidebar-section">
+            <label class="section-label">MATH TOPICS</label>
+            <div class="topics-list" id="topics-list"></div>
+          </div>
+
+          <div class="sidebar-section">
+            <div class="section-row">
+              <label class="section-label">SESSION HISTORY</label>
+              <button class="clear-history-btn" title="Clear History" onclick="clearHistory()">Clear</button>
+            </div>
+            <div class="history-list" id="history-list">
+              <div class="empty-state">No past sessions yet</div>
+            </div>
+          </div>
+
+          <div class="user-profile-bar" id="user-profile-bar">
+            <div class="user-avatar" id="user-avatar">S</div>
+            <div class="user-details">
+              <span class="user-name" id="user-name">Student</span>
+              <span class="user-meta" id="user-meta">1st Year &bull; General</span>
+            </div>
+          </div>
+        </aside>
+
+        <!-- MAIN SOLVER VIEWPORT -->
+        <main class="main-content">
+          <!-- TOP TOOLBAR -->
+          <header class="top-nav">
+            <div class="nav-left">
+              <button class="menu-toggle-btn" onclick="toggleSidebar()">☰</button>
+              <div class="active-context-badge">
+                <span id="badge-year">1st Year</span> &bull; <span id="badge-topic">Matrices & Linear Algebra</span>
+              </div>
+            </div>
+
+            <div class="nav-controls">
+              <!-- Language Selector -->
+              <div class="control-group">
+                <label for="lang-select">🌐 Language:</label>
+                <select id="lang-select" onchange="onLanguageChange()">
+                  <option value="English">English</option>
+                  <option value="Hindi">हिंदी (Hindi)</option>
+                  <option value="Marathi">मराठी (Marathi)</option>
+                </select>
+              </div>
+
+              <!-- Chatbot Voice Controls -->
+              <div class="control-group voice-controls">
+                <label for="voice-gender">🗣️ Voice:</label>
+                <select id="voice-gender" onchange="onVoiceGenderChange()">
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                </select>
+
+                <label class="toggle-label" title="Automatically read solution aloud">
+                  <input type="checkbox" id="auto-speak-toggle" checked>
+                  <span>Auto-Speak</span>
+                </label>
+
+                <button id="stop-voice-btn" class="voice-btn stop" title="Stop speech audio" onclick="stopSpeech()">⏹ Stop</button>
+              </div>
+            </div>
+          </header>
+
+          <!-- CHAT MESSAGE FEED -->
+          <div class="chat-viewport" id="chat-viewport">
+            <div class="tutor-hero">
+              <div class="hero-icon">∫ dx</div>
+              <h2>AI Multimodal Math Tutor & Question Scanner</h2>
+              <p>Type any engineering mathematics problem or upload photos / PDF assignments. Exact transcription, KaTeX proofs, and speech summaries in English, Hindi, or Marathi.</p>
+              <div class="quick-prompts">
+                <button class="prompt-chip" onclick="applySamplePrompt('Find the eigenvalues and eigenvectors of matrix [[2, 1], [1, 2]].')">Matrix Eigenvalues</button>
+                <button class="prompt-chip" onclick="applySamplePrompt('Solve the differential equation (D^2 + 5D + 6)y = e^(2x).')">Differential Equations</button>
+                <button class="prompt-chip" onclick="applySamplePrompt('Find the Laplace transform of f(t) = t^2 * e^(3t) * sin(2t).')">Laplace Transform</button>
+                <button class="prompt-chip" onclick="applySamplePrompt('Use Gauss-Seidel iteration to solve the linear system.')">Gauss-Seidel Method</button>
+              </div>
+            </div>
+
+            <div class="messages-container" id="messages-container"></div>
+          </div>
+
+          <!-- INPUT BAR / SCANNER TRAY -->
+          <div class="input-tray-wrapper">
+            <!-- File Preview Tray (Image or PDF) -->
+            <div id="image-preview-tray" class="image-preview-tray hidden">
+              <div class="preview-card">
+                <img id="preview-img" src="" alt="Math problem upload preview">
+                <div id="preview-pdf-icon" class="preview-pdf-icon hidden">📄 PDF</div>
+                <button class="preview-remove-btn" title="Remove file" onclick="clearSelectedImage()">✕</button>
+              </div>
+              <span class="preview-filename" id="preview-filename">problem.png</span>
+            </div>
+
+            <form class="input-form" id="chat-form" onsubmit="handleChatSubmit(event)">
+              <input type="file" id="image-file-input" accept="image/*,application/pdf,.pdf" class="file-hidden" onchange="handleImageSelection(event)">
+
+              <button type="button" class="tool-btn icon-btn" title="Upload Math Photo or PDF Assignment (📷 / 📄)" onclick="triggerImageUpload()">
+                📷 / 📄
+              </button>
+
+              <textarea 
+                id="chat-input" 
+                placeholder="Type your engineering math question or upload an image/PDF assignment..."
+                rows="1"
+                onkeydown="handleTextareaKeyDown(event)"></textarea>
+
+              <button type="submit" class="tool-btn send-btn" id="send-btn" title="Solve Problem">
+                <span>Solve</span> ➔
+              </button>
+            </form>
+            <div class="input-hints">Tip: Supports single or multiple uploaded questions! Export full derivations with the "Download Solution (PDF)" button.</div>
+          </div>
+        </main>
+      </div>
+    </section>
   </div>
 
   <script src="./app.js"></script>
