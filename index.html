@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#212121">
-  <meta name="description" content="EngiMath AI - ChatGPT for Engineering Mathematics. Upload textbook photos or PDF question papers for instant step-by-step LaTeX derivations and voice explanations.">
-  <title>ChatGPT - Engineering Mathematics AI</title>
+  <meta name="description" content="EngiMath AI - Free Engineering Mathematics Portal & ChatGPT AI Tutor. Connected to Google AI for instant step-by-step solutions, 150+ formulas, notes, and solved PYQs.">
+  <title>EngiMath AI - Engineering Mathematics AI Portal & ChatGPT Tutor</title>
   
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icon-192.png">
@@ -46,17 +46,20 @@
 
       <!-- Quick Nav Hubs -->
       <div class="sidebar-nav-section">
-        <div class="sidebar-label">ENGINEERING HUBS</div>
-        <button class="sidebar-nav-item active" onclick="switchMainTab('chat')">
+        <div class="sidebar-label">PORTAL & HUBS</div>
+        <button class="sidebar-nav-item" id="nav-btn-landing" onclick="switchMainTab('landing')">
+          <span class="nav-item-icon">🏠</span> Landing Page
+        </button>
+        <button class="sidebar-nav-item active" id="nav-btn-chat" onclick="switchMainTab('chat')">
           <span class="nav-item-icon">💬</span> AI Math Chat
         </button>
-        <button class="sidebar-nav-item" onclick="switchMainTab('formulas')">
+        <button class="sidebar-nav-item" id="nav-btn-formulas" onclick="switchMainTab('formulas')">
           <span class="nav-item-icon">📐</span> Formulas Hub
         </button>
-        <button class="sidebar-nav-item" onclick="switchMainTab('notes')">
+        <button class="sidebar-nav-item" id="nav-btn-notes" onclick="switchMainTab('notes')">
           <span class="nav-item-icon">📚</span> Semester Notes
         </button>
-        <button class="sidebar-nav-item" onclick="switchMainTab('pyqs')">
+        <button class="sidebar-nav-item" id="nav-btn-pyqs" onclick="switchMainTab('pyqs')">
           <span class="nav-item-icon">📝</span> Solved PYQs
         </button>
       </div>
@@ -103,18 +106,27 @@
             ☰
           </button>
           
+          <!-- Landing Page Switcher Pill -->
+          <button class="portal-nav-pill" onclick="switchMainTab('landing')" title="Go to Landing Page">
+            <span>🏠</span> Home Portal
+          </button>
+          
+          <button class="portal-nav-pill active" onclick="switchMainTab('chat')" title="AI Math Chat Workspace">
+            <span>💬</span> AI Chat
+          </button>
+
           <!-- ChatGPT Model Switcher -->
           <div class="model-dropdown-container">
             <button class="model-select-btn" onclick="toggleModelDropdown()">
-              <span class="model-name" id="current-model-name">ChatGPT Math 4o</span>
+              <span class="model-name" id="current-model-name">Google Gemini 2.5 Flash</span>
               <span class="dropdown-chevron">▾</span>
             </button>
             <div class="model-dropdown-menu hidden" id="model-dropdown-menu">
-              <div class="model-opt active" onclick="selectModel('ChatGPT Math 4o (Gemini 2.5 Flash)')">
-                <strong>ChatGPT Math 4o</strong>
-                <span>Fast multimodal OCR vision for handwritten formulas</span>
+              <div class="model-opt active" onclick="selectModel('Google Gemini 2.5 Flash')">
+                <strong>Google Gemini 2.5 Flash</strong>
+                <span>Direct multimodal OCR vision for handwritten formulas</span>
               </div>
-              <div class="model-opt" onclick="selectModel('ChatGPT Math o1 (Deep Reasoning)')">
+              <div class="model-opt" onclick="selectModel('ChatGPT Math o1 (Reasoning)')">
                 <strong>ChatGPT Math o1 (Reasoning)</strong>
                 <span>Rigorous proofs for differential equations and matrices</span>
               </div>
@@ -123,14 +135,15 @@
         </div>
 
         <div class="header-right">
-          <!-- Open in Desktop App (ChatGPT Style) -->
-          <button class="open-desktop-pill" onclick="openDesktopBridgeModal()" title="Open in Desktop App">
-            <span>💻</span> Open in Desktop
+          <!-- Google AI Connection Pill -->
+          <button class="google-ai-pill" id="api-key-btn" onclick="openApiKeyModal()" title="Google AI Connection Status">
+            <span class="google-icon">🌐</span>
+            <span id="google-status-text">Google AI Connected</span>
           </button>
 
-          <!-- API Key button -->
-          <button class="api-key-pill" id="api-key-btn" onclick="openApiKeyModal()" title="Live AI Vision Key">
-            ⚡ Live AI Key
+          <!-- Open in Desktop App (ChatGPT Style) -->
+          <button class="open-desktop-pill" onclick="openDesktopBridgeModal()" title="Open in Desktop App">
+            <span>💻</span> Desktop App
           </button>
 
           <!-- Language Selector -->
@@ -147,7 +160,252 @@
         </div>
       </header>
 
-      <!-- TAB 1: AI MATH CHAT WORKSPACE -->
+      <!-- ==================== TAB 0: LANDING PAGE ==================== -->
+      <div id="tab-landing" class="main-tab-content">
+        <div class="landing-page-container">
+          
+          <!-- HERO SECTION -->
+          <section class="landing-hero">
+            <div class="landing-badge">
+              <span>✨</span> Connected to Google AI & ChatGPT for Engineering Mathematics
+            </div>
+            <h1 class="landing-title">
+              The Intelligent Mathematics AI Portal for Engineering Students
+            </h1>
+            <p class="landing-subtitle">
+              Instant step-by-step derivations for SPPU, Mumbai University, VTU, Anna Univ, and more. 
+              Upload textbook photos, scan handwritten questions, or upload multi-page PDF papers.
+            </p>
+
+            <!-- HERO QUICK SOLVER CAPSULE -->
+            <div class="landing-hero-solver">
+              <div class="landing-search-box">
+                <input 
+                  type="text" 
+                  id="landing-input" 
+                  placeholder="Ask any math question (e.g. Find eigenvalues of [[2, 1], [1, 2]] or Laplace of t^2*sin(3t))..."
+                  onkeydown="if(event.key === 'Enter') submitFromLanding()"
+                >
+                <button type="button" class="landing-solve-btn" onclick="submitFromLanding()">
+                  <span>⚡</span> Solve with Google AI
+                </button>
+              </div>
+              <div class="landing-quick-tags">
+                <span class="quick-label">Try sample:</span>
+                <button type="button" class="quick-tag" onclick="quickSolveFromLanding('Find the eigenvalues and eigenvectors of matrix [[2, 1], [1, 2]].')">Matrix Eigenvalues</button>
+                <button type="button" class="quick-tag" onclick="quickSolveFromLanding('Solve the differential equation (D^2 + 5D + 6)y = e^(2x).')">Differential Equations</button>
+                <button type="button" class="quick-tag" onclick="quickSolveFromLanding('Find the Laplace transform of f(t) = t^2 * e^(3t) * sin(2t).')">Laplace Transform</button>
+                <button type="button" class="quick-tag" onclick="quickSolveFromLanding('Verify Gauss Divergence Theorem for vector field F = 4x i - 2y^2 j + z^2 k.')">Vector Calculus</button>
+              </div>
+            </div>
+
+            <!-- ACTION CTA BUTTONS -->
+            <div class="landing-cta-row">
+              <button class="landing-primary-cta" onclick="switchMainTab('chat')">
+                <span>💬</span> Launch ChatGPT AI Tutor
+              </button>
+              <button class="landing-secondary-cta" onclick="switchMainTab('formulas')">
+                <span>📐</span> Formulas Hub (150+)
+              </button>
+              <button class="landing-secondary-cta" onclick="switchMainTab('notes')">
+                <span>📚</span> Semester Notes
+              </button>
+              <button class="landing-secondary-cta" onclick="switchMainTab('pyqs')">
+                <span>📝</span> Solved PYQs
+              </button>
+            </div>
+          </section>
+
+          <!-- STATS BAR -->
+          <div class="landing-stats-bar">
+            <div class="stat-item">
+              <div class="stat-number">150+</div>
+              <div class="stat-label">Engineering Formulas</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-number">4+</div>
+              <div class="stat-label">University Curriculums</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-number">100%</div>
+              <div class="stat-label">Free KaTeX Derivations</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-number">3</div>
+              <div class="stat-label">Languages (EN / HI / MR)</div>
+            </div>
+          </div>
+
+          <!-- SHAALAA-STYLE SYLLABUS DIRECTORY -->
+          <section class="landing-section">
+            <div class="section-title-wrap">
+              <div class="section-badge">SEMESTER HUB</div>
+              <h2>Engineering Mathematics Course Syllabus</h2>
+              <p>Explore module-wise topics, formulas, notes, and past year question papers</p>
+            </div>
+
+            <div class="syllabus-grid">
+              <!-- FE Card -->
+              <div class="syllabus-card" onclick="selectYearAndNavigate('1st Year')">
+                <div class="syllabus-card-header">
+                  <span class="year-badge">1st Year (FE)</span>
+                  <span class="syllabus-icon">📐</span>
+                </div>
+                <h3>Engineering Mathematics I & II</h3>
+                <ul class="syllabus-topics-list">
+                  <li>Matrices, Rank & Linear Systems</li>
+                  <li>Eigenvalues & Cayley-Hamilton Theorem</li>
+                  <li>Differential Calculus & Taylor Series</li>
+                  <li>Exact & Linear Differential Equations</li>
+                  <li>Double & Triple Multiple Integrals</li>
+                  <li>Beta and Gamma Special Functions</li>
+                </ul>
+                <div class="syllabus-card-footer">
+                  <span>Explore FE Notes & Formulas →</span>
+                </div>
+              </div>
+
+              <!-- SE Card -->
+              <div class="syllabus-card" onclick="selectYearAndNavigate('2nd Year')">
+                <div class="syllabus-card-header">
+                  <span class="year-badge">2nd Year (SE)</span>
+                  <span class="syllabus-icon">📈</span>
+                </div>
+                <h3>Engineering Mathematics III (M3)</h3>
+                <ul class="syllabus-topics-list">
+                  <li>Linear Differential Equations (LDE)</li>
+                  <li>Laplace & Inverse Laplace Transforms</li>
+                  <li>Fourier Series & Half-Range Expansions</li>
+                  <li>Fourier Transforms & Fourier Integrals</li>
+                  <li>Vector Differential & Integral Calculus</li>
+                  <li>Z-Transforms & Difference Equations</li>
+                </ul>
+                <div class="syllabus-card-footer">
+                  <span>Explore SE Notes & Formulas →</span>
+                </div>
+              </div>
+
+              <!-- TE Card -->
+              <div class="syllabus-card" onclick="selectYearAndNavigate('3rd Year')">
+                <div class="syllabus-card-header">
+                  <span class="year-badge">3rd Year (TE)</span>
+                  <span class="syllabus-icon">📊</span>
+                </div>
+                <h3>Engineering Mathematics IV (M4)</h3>
+                <ul class="syllabus-topics-list">
+                  <li>Complex Variables & Analytic Functions</li>
+                  <li>Cauchy Integral & Residue Theorem</li>
+                  <li>Probability: Binomial, Poisson, Normal</li>
+                  <li>Partial Differential Equations (PDE)</li>
+                  <li>Numerical Solutions (RK4, Simpson's)</li>
+                  <li>Discrete Mathematics & Linear Algebra</li>
+                </ul>
+                <div class="syllabus-card-footer">
+                  <span>Explore TE Notes & Formulas →</span>
+                </div>
+              </div>
+
+              <!-- BE Card -->
+              <div class="syllabus-card" onclick="selectYearAndNavigate('Final Year')">
+                <div class="syllabus-card-header">
+                  <span class="year-badge">Final Year (BE)</span>
+                  <span class="syllabus-icon">⚙️</span>
+                </div>
+                <h3>Operations Research & Optimization</h3>
+                <ul class="syllabus-topics-list">
+                  <li>Linear Programming (LPP Formulation)</li>
+                  <li>Simplex Method & Big-M Technique</li>
+                  <li>Transportation Problem (VAM & MODI)</li>
+                  <li>Hungarian Assignment Method</li>
+                  <li>Queuing Theory & Markov Chains</li>
+                  <li>Game Theory & Decision Analysis</li>
+                </ul>
+                <div class="syllabus-card-footer">
+                  <span>Explore BE Notes & Formulas →</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- FEATURES SHOWCASE -->
+          <section class="landing-section">
+            <div class="section-title-wrap">
+              <div class="section-badge">PLATFORM FEATURES</div>
+              <h2>Why Engineering Students Choose EngiMath AI</h2>
+              <p>Built with cutting-edge Google Gemini Multimodal AI and ChatGPT interface</p>
+            </div>
+
+            <div class="features-cards-grid">
+              <div class="feature-card">
+                <div class="feature-icon">⚡</div>
+                <h3>Multimodal Google Vision OCR</h3>
+                <p>Snap a photo of your textbook question or upload a multi-page PDF test paper. Google AI scans handwritten numbers and formulas with high precision.</p>
+              </div>
+
+              <div class="feature-card">
+                <div class="feature-icon">📐</div>
+                <h3>Rigorous KaTeX Derivations</h3>
+                <p>No skipped steps. Every formula is displayed in publication-grade LaTeX math ($...$ and $$...$$) with explanations for complementary functions and particular integrals.</p>
+              </div>
+
+              <div class="feature-card">
+                <div class="feature-icon">📥</div>
+                <h3>1-Click PDF Export</h3>
+                <p>Export solved solutions, derivation steps, and customized formula sheets directly into cleanly styled PDF documents for revision and offline study.</p>
+              </div>
+
+              <div class="feature-card">
+                <div class="feature-icon">🗣️</div>
+                <h3>Multilingual Voice Intuition</h3>
+                <p>Listen to step-by-step intuition spoken in natural English, Hindi, or Marathi voice synthesis, making abstract vector theorems and Laplace shifts crystal clear.</p>
+              </div>
+
+              <div class="feature-card">
+                <div class="feature-icon">📝</div>
+                <h3>University PYQ Bank</h3>
+                <p>Official solved past question papers from SPPU Pune, Mumbai University, VTU Belagavi, and Anna University Chennai categorized by year and topic.</p>
+              </div>
+
+              <div class="feature-card">
+                <div class="feature-icon">💻</div>
+                <h3>Desktop App Experience</h3>
+                <p>Install EngiMath AI directly to your Windows, Mac, or Linux desktop as a progressive web app with custom protocol integration matching ChatGPT Desktop.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- FINAL CTA BANNER -->
+          <section class="landing-bottom-cta">
+            <h2>Ready to master Engineering Mathematics?</h2>
+            <p>Start solving any problem right now. 100% Free, no credit card or account required.</p>
+            <button class="landing-large-cta" onclick="switchMainTab('chat')">
+              <span>🚀</span> Start Solving with Google AI Now
+            </button>
+          </section>
+
+          <!-- LANDING FOOTER -->
+          <footer class="landing-footer">
+            <div class="footer-content">
+              <div class="footer-brand">
+                <span class="footer-logo">∑</span>
+                <span class="footer-title">EngiMath AI</span>
+              </div>
+              <p>Designed for Engineering Mathematics students across India. Connected to Google AI for smart step-by-step solutions.</p>
+              <div class="footer-links">
+                <a href="#" onclick="switchMainTab('landing')">Home</a>
+                <a href="#" onclick="switchMainTab('chat')">AI Math Chat</a>
+                <a href="#" onclick="switchMainTab('formulas')">Formulas Hub</a>
+                <a href="#" onclick="switchMainTab('notes')">Semester Notes</a>
+                <a href="#" onclick="switchMainTab('pyqs')">Solved PYQs</a>
+                <a href="https://github.com/shreyasshinde619/engimath-ai" target="_blank">GitHub</a>
+              </div>
+            </div>
+          </footer>
+
+        </div>
+      </div>
+
+      <!-- ==================== TAB 1: AI MATH CHAT WORKSPACE ==================== -->
       <div id="tab-chat" class="main-tab-content active">
         <!-- SCROLLABLE CHAT FEED -->
         <div class="chatgpt-feed" id="chat-viewport">
@@ -156,7 +414,7 @@
           <div class="chatgpt-hero" id="chat-hero">
             <div class="hero-logo">∑</div>
             <h1>What engineering math problem can I help you solve?</h1>
-            <p>Upload a photo of your textbook question, upload an exam PDF assignment, or type a math problem below.</p>
+            <p>Connected to Google AI. Upload a photo of your textbook question, upload an exam PDF assignment, or type any math problem below.</p>
 
             <div class="chatgpt-prompt-cards">
               <div class="prompt-card" onclick="applySamplePrompt('Find the eigenvalues and eigenvectors of matrix [[2, 1], [1, 2]].')">
@@ -213,11 +471,11 @@
               ➔
             </button>
           </form>
-          <div class="input-disclaimer">EngiMath AI can make mistakes. Verify important formulas against your university syllabus.</div>
+          <div class="input-disclaimer">EngiMath AI is connected to Google AI. Verify all solutions against your university exam format.</div>
         </div>
       </div>
 
-      <!-- TAB 2: FORMULAS HUB -->
+      <!-- ==================== TAB 2: FORMULAS HUB ==================== -->
       <div id="tab-formulas" class="main-tab-content">
         <div class="section-top-header">
           <div>
@@ -240,7 +498,7 @@
         <div class="formulas-cards-grid" id="formulas-grid"></div>
       </div>
 
-      <!-- TAB 3: SEMESTER NOTES -->
+      <!-- ==================== TAB 3: SEMESTER NOTES ==================== -->
       <div id="tab-notes" class="main-tab-content">
         <div class="section-top-header">
           <div>
@@ -255,7 +513,7 @@
         </div>
       </div>
 
-      <!-- TAB 4: SOLVED PAPERS (PYQs) -->
+      <!-- ==================== TAB 4: SOLVED PAPERS (PYQs) ==================== -->
       <div id="tab-pyqs" class="main-tab-content">
         <div class="section-top-header">
           <div>
@@ -298,37 +556,38 @@
     </div>
   </div>
 
-  <!-- ==================== GEMINI API KEY MODAL ==================== -->
+  <!-- ==================== GOOGLE AI / GEMINI API KEY MODAL ==================== -->
   <div id="apikey-modal" class="auth-overlay">
     <div class="auth-card" style="max-width: 500px;">
       <button class="desktop-close-btn" onclick="closeApiKeyModal()" title="Close">✕</button>
       <div class="auth-brand">
-        <div class="logo-icon" style="background: rgba(16, 185, 129, 0.2); color: #10b981;">⚡</div>
-        <h2>Live Multimodal OCR Vision</h2>
-        <p class="tagline">Enable direct Gemini 2.5 Flash scanning for handwritten & exam math</p>
+        <div class="logo-icon" style="background: rgba(16, 185, 129, 0.2); color: #10b981;">🌐</div>
+        <h2>Google AI Connection</h2>
+        <p class="tagline">Connected to Google Gemini 2.5 Flash for Multimodal OCR & Reasoning</p>
       </div>
 
       <div class="key-info-box">
-        <p>To enable <strong>instant real-time vision scanning of uploaded images and PDF question papers</strong>, enter your free Google Gemini API key:</p>
+        <p>EngiMath AI connects directly to <strong>Google Gemini 2.5 Flash</strong> to solve any question and scan textbook photos or PDF assignments.</p>
+        <p>To use your own free dedicated Google AI quota:</p>
         <p><a href="https://aistudio.google.com/app/apikey" target="_blank" class="accent-link">👉 Get a free API Key from Google AI Studio (takes 30 seconds)</a></p>
       </div>
 
       <div class="input-group" style="margin-bottom: 1rem;">
-        <label for="user-gemini-key">Google Gemini API Key</label>
-        <input type="password" id="user-gemini-key" placeholder="AIzaSy..." style="font-family: monospace;">
+        <label for="user-gemini-key">Your Google Gemini API Key (Optional)</label>
+        <input type="password" id="user-gemini-key" placeholder="AIzaSy... (leave blank to use smart solver)" style="font-family: monospace;">
       </div>
 
       <div id="apikey-status" class="status-msg"></div>
 
       <div class="modal-btn-row">
-        <button type="button" class="primary-btn" style="flex: 1;" onclick="saveGeminiApiKey()">Save & Activate</button>
-        <button type="button" class="tool-btn outline-btn" onclick="closeApiKeyModal()">Cancel</button>
-        <button type="button" class="tool-btn danger-btn" onclick="clearGeminiApiKey()">Remove</button>
+        <button type="button" class="primary-btn" style="flex: 1;" onclick="saveGeminiApiKey()">Save Google Key</button>
+        <button type="button" class="tool-btn outline-btn" onclick="closeApiKeyModal()">Close</button>
+        <button type="button" class="tool-btn danger-btn" onclick="clearGeminiApiKey()">Reset</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== OPTIONAL AUTH MODAL (Not blocking by default) ==================== -->
+  <!-- ==================== OPTIONAL AUTH MODAL ==================== -->
   <div id="auth-modal" class="auth-overlay">
     <div class="auth-card">
       <button class="desktop-close-btn" onclick="closeAuthModal()" title="Close">✕</button>

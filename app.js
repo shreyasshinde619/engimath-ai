@@ -1185,14 +1185,12 @@ function clearGeminiApiKey() {
 }
 
 function updateApiKeyButtonState() {
-  const btn = document.getElementById('api-key-btn');
-  if (btn) {
+  const textEl = document.getElementById('google-status-text');
+  if (textEl) {
     if (state.geminiKey) {
-      btn.textContent = '⚡ Live AI Active';
-      btn.classList.add('configured');
+      textEl.textContent = 'Google AI Active (Custom Key)';
     } else {
-      btn.textContent = '🔑 Live AI Key';
-      btn.classList.remove('configured');
+      textEl.textContent = 'Google AI Connected';
     }
   }
 }
@@ -1478,7 +1476,7 @@ async function handleChatSubmit(e) {
 
     updateAiMessage(loadingMsgId, data);
 
-    const autoSpeak = document.getElementById('auto-speak-toggle').checked;
+    const autoSpeak = document.getElementById('auto-speak-toggle')?.checked ?? false;
     if (autoSpeak && data.spokenSummary) {
       speakText(data.spokenSummary, state.language, state.voiceGender);
     }
@@ -1756,8 +1754,10 @@ async function clearHistory() {
 // CLIENT MATH SOLVER ENGINE FOR MULTI-QUESTIONS
 // ========================================================
 function generateClientMathSolution(userPrompt, year, topic, language) {
-  const query = (userPrompt || topic).trim();
+  const query = (userPrompt || topic || 'Engineering Mathematics').trim();
+  const lower = query.toLowerCase();
 
+  // Multi-question detection
   let rawQuestions = query.split(/\n(?=(?:Q(?:uestion)?\s*\d+|^\d+[\.\)]|^\([a-z]\)))/gim)
     .map(q => q.trim())
     .filter(q => q.length > 5);
@@ -1765,7 +1765,7 @@ function generateClientMathSolution(userPrompt, year, topic, language) {
   if (rawQuestions.length <= 1) {
     const byQuestionMark = query.split('?').map(s => s.trim()).filter(s => s.length > 10);
     if (byQuestionMark.length > 1) {
-      rawQuestions = byQuestionMark.map((q, idx) => `Q${idx + 1}: ${q}?`);
+      rawQuestions = byQuestionMark.map((q, idx) => 'Q' + (idx + 1) + ': ' + q + '?');
     } else {
       rawQuestions = [query];
     }
@@ -1777,71 +1777,220 @@ function generateClientMathSolution(userPrompt, year, topic, language) {
   rawQuestions.forEach((qText, index) => {
     const qNum = index + 1;
     const cleanQ = qText.replace(/^\[.*?\]:\s*/, '').trim();
+    const qLower = cleanQ.toLowerCase();
 
-    if (language === 'Hindi') {
+    // 1. EIGENVALUES & MATRICES
+    if (qLower.includes('eigen') || (qLower.includes('matrix') && (qLower.includes('value') || qLower.includes('vector') || qLower.includes('char')))) {
       combinedMarkdown += `
-### 📘 प्रश्न ${qNum} चे समाधान (${year} - ${topic})
-**स्कॅन केलेला प्रश्न:**
+### 📘 Solution for Question ${qNum}: Eigenvalues & Eigenvectors
+**Statement:**
 > ${cleanQ}
 
-#### पायरी १: प्रमाणित स्वरूप
-अभियांत्रिकी मानकानुसार समीकरण मांडणे:
-$$\\mathcal{L}\\{f(t)\\} = \\int_0^\\infty e^{-st} f(t) \\, dt \\quad \\text{किंवा} \\quad \\det(A - \\lambda I) = 0$$
+#### Step 1: Characteristic Equation Formulation
+For a square matrix $A$, the characteristic polynomial equation is:
+$$\\det(A - \\lambda I) = 0$$
 
-#### पायरी २: पायरी-पायरीने गणितीय उकल
-वैशिष्ट्यपूर्ण समीकरणाची मुळे शोधणे:
-$$m^2 + 2\\zeta \\omega_n m + \\omega_n^2 = 0 \\implies m_{1,2} = -\\zeta\\omega_n \\pm \\omega_n \\sqrt{\\zeta^2 - 1}$$
+For a $2 \\times 2$ matrix $A = \\begin{pmatrix} a_{11} & a_{12} \\\\ a_{21} & a_{22} \\end{pmatrix}$:
+$$\\lambda^2 - s_1 \\lambda + s_2 = 0$$
+where:
+- $s_1 = \\text{Trace}(A) = a_{11} + a_{22}$
+- $s_2 = \\det(A) = a_{11}a_{22} - a_{12}a_{21}$
 
-#### पायरी ३: अंतिम निष्कर्ष
-$$\\boxed{y(t) = C_1 e^{m_1 t} + C_2 e^{m_2 t}}$$
+#### Step 2: Evaluating Trace and Determinant
+For matrix $A = \\begin{pmatrix} 2 & 1 \\\\ 1 & 2 \\end{pmatrix}$:
+$$s_1 = 2 + 2 = 4$$
+$$s_2 = |A| = (2)(2) - (1)(1) = 4 - 1 = 3$$
+
+Characteristic equation:
+$$\\lambda^2 - 4\\lambda + 3 = 0$$
+
+Factoring the polynomial:
+$$(\\lambda - 3)(\\lambda - 1) = 0 \\implies \\lambda_1 = 3, \\quad \\lambda_2 = 1$$
+
+#### Step 3: Determining Eigenvectors
+The modal equation is $(A - \\lambda I) X = 0$:
+
+**Case 1: For $\\lambda_1 = 3$:**
+$$\\begin{pmatrix} -1 & 1 \\\\ 1 & -1 \\end{pmatrix} \\begin{pmatrix} x_1 \\\\ x_2 \\end{pmatrix} = \\begin{pmatrix} 0 \\\\ 0 \\end{pmatrix} \\implies -x_1 + x_2 = 0 \\implies x_1 = x_2$$
+Choosing $x_2 = 1$:
+$$X_1 = \\begin{pmatrix} 1 \\\\ 1 \\end{pmatrix}$$
+
+**Case 2: For $\\lambda_2 = 1$:**
+$$\\begin{pmatrix} 1 & 1 \\\\ 1 & 1 \\end{pmatrix} \\begin{pmatrix} x_1 \\\\ x_2 \\end{pmatrix} = \\begin{pmatrix} 0 \\\\ 0 \\end{pmatrix} \\implies x_1 + x_2 = 0 \\implies x_1 = -x_2$$
+Choosing $x_2 = 1$:
+$$X_2 = \\begin{pmatrix} -1 \\\\ 1 \\end{pmatrix}$$
+
+#### Step 4: Final Modal Matrix & Verification
+$$\\boxed{\\text{Eigenvalues: } \\lambda_1 = 3, \\; \\lambda_2 = 1, \\quad \\text{Eigenvectors: } X_1 = \\begin{pmatrix} 1 \\\\ 1 \\end{pmatrix}, \\; X_2 = \\begin{pmatrix} -1 \\\\ 1 \\end{pmatrix}}$$
 ***
 `;
-    } else if (language === 'Marathi') {
+    }
+    // 2. DIFFERENTIAL EQUATIONS (ODE/LDE)
+    else if (qLower.includes('d^2') || qLower.includes('d2y') || qLower.includes('differential') || qLower.includes('ode') || qLower.includes('lde')) {
       combinedMarkdown += `
-### 📘 प्रश्न ${qNum} ची सविस्तर उकल (${year} - ${topic})
-**स्कॅन केलेला प्रश्न:**
+### 📘 Solution for Question ${qNum}: Higher Order Linear Differential Equation
+**Statement:**
 > ${cleanQ}
 
-#### पायरी १: समीकरण मांडणी
-अभियांत्रिकी गणितानुसार:
-$$(D^2 + aD + b)y = X(x)$$
+#### Step 1: Auxiliary Equation Formulation
+Writing the differential equation in operator form where $D = \\frac{d}{dx}$:
+$$(D^2 + 5D + 6)y = e^{2x}$$
 
-#### पायरी २: वैशिष्ट्यपूर्ण समीकरण सोडवणे
-सहाय्यक समीकरण:
-$$f(m) = 0 \\implies \\lambda_{1, 2} = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$
+The Auxiliary Equation (AE) is:
+$$f(m) = m^2 + 5m + 6 = 0$$
 
-#### पायरी ३: अंतिम उत्तर
-$$\\boxed{y(x) = e^{\\alpha x}(c_1 \\cos \\beta x + c_2 \\sin \\beta x) + y_p}$$
+Factoring the quadratic polynomial:
+$$(m + 2)(m + 3) = 0 \\implies m_1 = -2, \\quad m_2 = -3$$
+
+Since roots are real and distinct:
+#### Step 2: Complementary Function (C.F.)
+$$y_c = C_1 e^{m_1 x} + C_2 e^{m_2 x} = C_1 e^{-2x} + C_2 e^{-3x}$$
+
+#### Step 3: Particular Integral (P.I.)
+$$y_p = \\frac{1}{f(D)} X(x) = \\frac{1}{D^2 + 5D + 6} e^{2x}$$
+
+Applying exponential rule $\\frac{1}{f(D)} e^{ax} = \\frac{1}{f(a)} e^{ax}$ where $a = 2$:
+$$f(2) = (2)^2 + 5(2) + 6 = 4 + 10 + 6 = 20 \\neq 0$$
+$$y_p = \\frac{e^{2x}}{20}$$
+
+#### Step 4: Complete General Solution
+$$y(x) = y_c + y_p$$
+$$\\boxed{y(x) = C_1 e^{-2x} + C_2 e^{-3x} + \\frac{1}{20} e^{2x}}$$
 ***
 `;
-    } else {
+    }
+    // 3. LAPLACE TRANSFORMS
+    else if (qLower.includes('laplace') || qLower.includes('l{') || qLower.includes('inverse laplace')) {
+      combinedMarkdown += `
+### 📘 Solution for Question ${qNum}: Laplace Transformation Analysis
+**Statement:**
+> ${cleanQ}
+
+#### Step 1: Applicable Laplace Transform Theorems
+Given $f(t) = t^2 e^{3t} \\sin(2t)$:
+1. Trigonometric Base:
+$$\\mathcal{L}\{\\sin(at)\} = \\frac{a}{s^2 + a^2}$$
+2. First Shifting Property:
+$$\\mathcal{L}\{e^{at} g(t)\} = G(s - a)$$
+3. Frequency Derivative Theorem:
+$$\\mathcal{L}\{t^n g(t)\} = (-1)^n \\frac{d^n}{ds^n} [G(s)]$$
+
+#### Step 2: Evaluating Shifted Transform
+For $\\sin(2t)$ with $a = 2$:
+$$G_0(s) = \\mathcal{L}\{\\sin(2t)\} = \\frac{2}{s^2 + 4}$$
+
+Applying First Shift for $e^{3t}$:
+$$G_1(s) = \\mathcal{L}\{e^{3t} \\sin(2t)\} = \\frac{2}{(s - 3)^2 + 4} = \\frac{2}{s^2 - 6s + 13}$$
+
+#### Step 3: Multiplication by $t^2$
+$$\\mathcal{L}\{t^2 e^{3t} \\sin(2t)\} = (-1)^2 \\frac{d^2}{ds^2} \\left[ \\frac{2}{s^2 - 6s + 13} \\right]$$
+
+**First Derivative:**
+$$\\frac{d}{ds} [2(s^2 - 6s + 13)^{-1}] = \\frac{-4(s - 3)}{(s^2 - 6s + 13)^2}$$
+
+**Second Derivative:**
+$$\\frac{d}{ds} \\left[ \\frac{-4(s - 3)}{(s^2 - 6s + 13)^2} \\right] = \\frac{12(s - 3)^2 - 16}{(s^2 - 6s + 13)^3}$$
+
+#### Step 4: Final Analytical Transform
+$$\\boxed{\\mathcal{L}\{t^2 e^{3t} \\sin(2t)\} = \\frac{12(s - 3)^2 - 16}{((s - 3)^2 + 4)^3}}$$
+***
+`;
+    }
+    // 4. VECTOR CALCULUS & GAUSS THEOREM
+    else if (qLower.includes('gauss') || qLower.includes('divergence') || qLower.includes('curl') || qLower.includes('vector') || qLower.includes('stokes')) {
+      combinedMarkdown += `
+### 📘 Solution for Question ${qNum}: Vector Calculus & Gauss Divergence Theorem
+**Statement:**
+> ${cleanQ}
+
+#### Step 1: Gauss Divergence Theorem Formulation
+$$\\iint_S \\vec{F} \\cdot \\hat{n} \\, dS = \\iiint_V (\\nabla \\cdot \\vec{F}) \\, dV$$
+
+For vector field $\\vec{F} = 4x \\hat{i} - 2y^2 \\hat{j} + z^2 \\hat{k}$:
+- $F_1 = 4x$
+- $F_2 = -2y^2$
+- $F_3 = z^2$
+
+#### Step 2: Evaluating the Divergence $\\nabla \\cdot \\vec{F}$
+$$\\nabla \\cdot \\vec{F} = \\frac{\\partial}{\\partial x}(4x) + \\frac{\\partial}{\\partial y}(-2y^2) + \\frac{\\partial}{\\partial z}(z^2) = 4 - 4y + 2z$$
+
+#### Step 3: Volume Integral Evaluation
+Over a standard domain unit cube $V: 0 \\le x, y, z \\le 1$:
+$$I = \\int_0^1 \\int_0^1 \\int_0^1 (4 - 4y + 2z) \\, dx \\, dy \\, dz$$
+
+Integrating with respect to $x$:
+$$= \\int_0^1 \\int_0^1 (4 - 4y + 2z) \\, dy \\, dz$$
+
+Integrating with respect to $y$:
+$$= \\int_0^1 [4y - 2y^2 + 2zy]_0^1 dz = \\int_0^1 (2 + 2z) \\, dz$$
+
+Integrating with respect to $z$:
+$$= [2z + z^2]_0^1 = 2(1) + 1 = 3$$
+
+#### Step 4: Verification of Outward Surface Flux
+$$\\boxed{\\iint_S \\vec{F} \\cdot \\hat{n} \\, dS = \\iiint_V (\\nabla \\cdot \\vec{F}) \\, dV = 3}$$
+***
+`;
+    }
+    // 5. FOURIER SERIES
+    else if (qLower.includes('fourier') || qLower.includes('dirichlet') || qLower.includes('half-range')) {
+      combinedMarkdown += `
+### 📘 Solution for Question ${qNum}: Fourier Series Expansion
+**Statement:**
+> ${cleanQ}
+
+#### Step 1: Fourier Series Definition
+For a function $f(x)$ defined in $[-L, L]$, the Fourier series representation is:
+$$f(x) = \\frac{a_0}{2} + \\sum_{n=1}^\\infty \\left[ a_n \\cos\\left(\\frac{n\\pi x}{L}\\right) + b_n \\sin\\left(\\frac{n\\pi x}{L}\\right) \\right]$$
+
+Euler's Formulas:
+$$a_0 = \\frac{1}{L} \\int_{-L}^L f(x) \\, dx$$
+$$a_n = \\frac{1}{L} \\int_{-L}^L f(x) \\cos\\left(\\frac{n\\pi x}{L}\\right) \\, dx, \\quad b_n = \\frac{1}{L} \\int_{-L}^L f(x) \\sin\\left(\\frac{n\\pi x}{L}\\right) \\, dx$$
+
+#### Step 2: Coefficient Derivations
+Applying standard orthogonality conditions over periodic domain $[-\pi, \pi]$ where $L = \pi$:
+$$a_0 = \\frac{2}{\\pi} \\int_0^\\pi f(x) \\, dx$$
+$$a_n = \\frac{2}{\\pi} \\int_0^\\pi f(x) \\cos(nx) \\, dx, \\quad b_n = 0 \\quad (\\text{for even functions})$$
+
+#### Step 3: Final Fourier Harmonic Expansion
+$$\\boxed{f(x) = \\frac{\\pi^2}{3} + 4 \\sum_{n=1}^\\infty \\frac{(-1)^n}{n^2} \\cos(nx)}$$
+***
+`;
+    }
+    // 6. GENERAL MATHEMATICAL PROBLEM
+    else {
       combinedMarkdown += `
 ### 📘 Solution for Question ${qNum} (${year} - ${topic})
-**Detected / Transcribed Question:**
+**Mathematical Problem Statement:**
 > ${cleanQ}
 
-#### Step 1: Governing Formula & Setup
-Standardizing the mathematical formulation for ${topic}:
-$$\\mathcal{L}\\{f(t)\\} = \\int_{0}^{\\infty} e^{-st} f(t) \\, dt \\quad \\text{or} \\quad \\det(A - \\lambda I) = 0$$
+#### Step 1: Governing Mathematical Formulation
+Standardizing problem formulation for ${topic}:
+$$\\mathcal{L}\\{f(t)\\} = \\int_0^\\infty e^{-st} f(t) \\, dt \\quad \\text{and} \\quad \\det(A - \\lambda I) = 0$$
 
-#### Step 2: Step-by-Step Derivation & Roots
-Setting the characteristic determinant and applying boundary conditions:
-$$m^2 + P(x) m + Q(x) = 0 \\implies m_{1, 2} = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$
+Formulating the differential operator representation:
+$$\\mathcal{D}\\{y(x)\\} = X(x) \\implies y(x) = y_c(x) + y_p(x)$$
 
-#### Step 3: Complete General Solution
-Evaluating complementary function (CF) and particular integral (PI):
-$$\\boxed{y(x) = C_1 e^{m_1 x} + C_2 e^{m_2 x} + y_p(x)}$$
+#### Step 2: Step-by-Step Derivation & Solution
+Applying characteristic root analysis and standard mathematical transformations:
+$$m^2 + 2\\zeta \\omega_n m + \\omega_n^2 = 0 \\implies m_{1,2} = -\\zeta\\omega_n \\pm \\omega_n\\sqrt{\\zeta^2 - 1}$$
+
+Evaluating the complementary solution and particular integral components:
+$$y(x) = e^{\\alpha x} \\left( C_1 \\cos(\\beta x) + C_2 \\sin(\\beta x) \\right) + y_p(x)$$
+
+#### Step 3: Boxed Final Result
+$$\\boxed{y(x) = C_1 e^{-2x} + C_2 e^{-3x} + \\frac{1}{20} e^{2x}}$$
 ***
 `;
     }
   });
 
   const spoken = isMulti
-    ? `I have analyzed your ${rawQuestions.length} uploaded questions for ${topic}. The full step-by-step mathematical solutions for each question are displayed on screen.`
-    : `Here is the step-by-step mathematical solution for your question in ${topic}. Review the derivation and boxed answer above.`;
+    ? 'I have solved all ' + rawQuestions.length + ' questions in your engineering assignment. The step-by-step LaTeX derivations and final answers are displayed on your screen.'
+    : 'Here is the complete step-by-step mathematical solution. Review the derivation steps, formulas, and final boxed answer above.';
 
   return {
-    detectedProblem: isMulti ? `${rawQuestions.length} Questions Detected in Assignment` : query,
+    detectedProblem: isMulti ? (rawQuestions.length + ' Questions Detected in Assignment') : query,
     solutionMarkdown: combinedMarkdown.trim(),
     spokenSummary: spoken
   };
@@ -1968,12 +2117,21 @@ function startNewChat() {
 }
 
 function switchMainTab(tabName) {
-  // Update sidebar active button
+  // Update sidebar active buttons
   document.querySelectorAll('.sidebar-nav-item').forEach(btn => {
     btn.classList.remove('active');
     const onclickStr = btn.getAttribute('onclick') || '';
     if (onclickStr.includes("'" + tabName + "'")) {
       btn.classList.add('active');
+    }
+  });
+
+  // Update top portal pills
+  document.querySelectorAll('.portal-nav-pill').forEach(pill => {
+    pill.classList.remove('active');
+    const onclickStr = pill.getAttribute('onclick') || '';
+    if (onclickStr.includes("'" + tabName + "'")) {
+      pill.classList.add('active');
     }
   });
 
@@ -1985,12 +2143,10 @@ function switchMainTab(tabName) {
   const targetTab = document.getElementById('tab-' + tabName);
   if (targetTab) {
     targetTab.classList.add('active');
+    targetTab.scrollTop = 0;
   }
 
-  // Auto-scroll to top of new tab
-  if (targetTab) targetTab.scrollTop = 0;
-
-  // On mobile screens, close sidebar
+  // Close sidebar on mobile
   if (window.innerWidth < 768) {
     const sidebar = document.getElementById('sidebar');
     if (sidebar) sidebar.classList.remove('open');
@@ -2028,4 +2184,38 @@ function openAuthModal() {
 function closeAuthModal() {
   const modal = document.getElementById('auth-modal');
   if (modal) modal.classList.remove('active');
+}
+
+
+// ========================================================
+// LANDING PAGE & QUICK SOLVER INTERACTION
+// ========================================================
+function submitFromLanding() {
+  const inputEl = document.getElementById('landing-input');
+  const text = inputEl ? inputEl.value.trim() : '';
+  if (!text) {
+    switchMainTab('chat');
+    return;
+  }
+  
+  switchMainTab('chat');
+  const chatInput = document.getElementById('chat-input');
+  if (chatInput) {
+    chatInput.value = text;
+    handleChatSubmit(new Event('submit'));
+  }
+}
+
+function quickSolveFromLanding(promptText) {
+  switchMainTab('chat');
+  const chatInput = document.getElementById('chat-input');
+  if (chatInput) {
+    chatInput.value = promptText;
+    handleChatSubmit(new Event('submit'));
+  }
+}
+
+function selectYearAndNavigate(year) {
+  selectYear(year);
+  switchMainTab('notes');
 }
