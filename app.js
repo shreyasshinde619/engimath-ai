@@ -1484,6 +1484,9 @@ Target Language: ${state.language} (English, Hindi, or Marathi)
 Target Academic Year: ${state.selectedYear}
 Topic: ${state.selectedTopic}
 
+CONVERSATIONAL & GREETING INSTRUCTIONS:
+- If the user says "hi", "hello", "who are you", or asks a general non-math greeting/question, respond warmly, politely, and helpfully as EngiMath AI Tutor in ${state.language}, with an empty detectedProblem ("").
+
 MANDATORY INSTRUCTIONS FOR IMAGE & PDF SCANNING:
 1. EXACT OCR & TRANSCRIPTION: Carefully scan every formula, equation, handwritten number, and symbol in the uploaded image or document. Transcribe the exact problem(s) into 'detectedProblem'.
 2. MULTIPLE QUESTIONS: If the user uploads an assignment, test paper, or image with MULTIPLE QUESTIONS (e.g. Question 1, Question 2, Part a, Part b, Q1, Q2):
@@ -2028,9 +2031,166 @@ async function clearHistory() {
 // ========================================================
 // CLIENT MATH SOLVER ENGINE FOR MULTI-QUESTIONS
 // ========================================================
+
+// ========================================================
+// CONVERSATIONAL & BASIC QUESTIONS HANDLER
+// ========================================================
+function handleConversationalQuery(query, language) {
+  const clean = (query || '').toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
+
+  // 1. Greetings (hi, hello, hey, namaste, etc.)
+  if (/^(hi|hello|hey|hola|namaste|vanakkam|heya|yo|hlo|hii|hiii)$/.test(clean) || clean.startsWith('hi ') || clean.startsWith('hello ') || clean.startsWith('hey ')) {
+    if (language === 'Hindi') {
+      return {
+        detectedProblem: '',
+        solutionMarkdown: `👋 **नमस्ते! एंगीमैथ एआई (EngiMath AI) ट्यूटर में आपका स्वागत है।**
+
+मैं आपका इंजीनियरिंग गणित एआई ट्यूटर हूँ। आप मुझसे इंजीनियरिंग गणित के किसी भी मॉड्यूल का सवाल पूछ सकते हैं या किताब की फोटो / प्रश्न पत्र की पीडीएफ अपलोड कर सकते हैं।
+
+**मैं इनमें आपकी सहायता कर सकता हूँ:**
+- 📐 **गणितीय समस्याओं का चरण-दर-चरण समाधान:** मैट्रिसेस, आइगेनवेन्यू, अवकलन समीकरण (ODE/LDE), लाप्लास रूपांतरण, फूरियर श्रृंखला, वेक्टर कैलकुलस आदि।
+- 📎 **फोटो और पीडीएफ स्कैन:** किताब के प्रश्न की फोटो या पूरे प्रश्न पत्र की पीडीएफ अपलोड करें।
+- 📚 **सेमेस्टर नोट्स और फॉर्मूला चीट-शीट:** 150+ प्रमाणित फॉर्मूले सीधे पीडीएफ में डाउनलोड करें।
+
+बताइए, आज गणित के किस विषय पर अभ्यास करना चाहते हैं?`,
+        spokenSummary: 'नमस्ते! मैं एंगीमैथ एआई ट्यूटर हूँ। इंजीनियरिंग गणित में आपकी क्या सहायता कर सकता हूँ?'
+      };
+    } else if (language === 'Marathi') {
+      return {
+        detectedProblem: '',
+        solutionMarkdown: `👋 **नमस्कार! एंगीमॅथ एआय (EngiMath AI) मध्ये आपले स्वागत आहे.**
+
+मी तुमचा इंजिनिअरिंग मॅथेमॅटिक्स एआय ट्युटर आहे.
+
+**मी तुम्हाला खालील गोष्टींमध्ये मदत करू शकतो:**
+- 📐 **सविस्तर पायरी-पायरीने उकल:** मॅट्रायसेस, आयगेनव्हॅल्यूज, डिफरेंशियल इक्वेशन्स, लाप्लास ट्रान्सफॉर्म, फोरियर सिरीज, व्हेक्टर कॅल्क्युलस.
+- 📎 **फोटो व पीडीएफ स्कॅन:** प्रश्नपुस्तिकेचा फोटो किंवा पीडीएफ अपलोड करा.
+- 📚 **सेमिस्टर नोट्स आणि फॉर्म्युला शीट:** १५० हून अधिक सूत्रे मोफत उपलब्ध.
+
+आज तुम्हाला कोणत्या विषयातील प्रश्न सोडवायचा आहे?`,
+        spokenSummary: 'नमस्कार! मी एंगीमॅथ एआय ट्युटर आहे. आज तुम्हाला कोणत्या गणिताचा अभ्यास करायचा आहे?'
+      };
+    } else {
+      return {
+        detectedProblem: '',
+        solutionMarkdown: `👋 **Hello! Welcome to EngiMath AI Tutor.**
+
+I am your intelligent Engineering Mathematics AI Assistant, powered by Google AI.
+
+### How I Can Help You:
+- 📐 **Step-by-Step Math Solutions**: Solve problems across all 15 engineering modules (Matrices, Eigenvalues, Calculus, ODEs, Laplace, Fourier, Vector Calculus, PDEs, Numerical Methods, Probability, Discrete Math, Z-Transforms, and Simplex LPP).
+- 📎 **Scan Textbook & Handwritten Photos**: Click the attachment paperclip (\`📎\`) to upload any question photo.
+- 📄 **Solve Multi-Page PDF Assignments**: Upload an exam or test paper PDF—I will detect and solve each question one by one.
+- 📥 **1-Click PDF Export**: Download clean, printable solution sheets for exam prep.
+- 🗣️ **Multilingual Voice Explanation**: Listen to spoken intuition in English, Hindi, or Marathi.
+
+**Try asking a question like:**
+- *"Find eigenvalues and eigenvectors of [[4, 1], [2, 3]]"*
+- *"Solve (D^2 - 3D + 2)y = e^(3x)"*
+- *"Find the Laplace transform of t^2 * sin(3t)"*
+
+What problem would you like to work on today?`,
+        spokenSummary: 'Hello! Welcome to EngiMath AI Tutor. How can I help you with your engineering mathematics studies today?'
+      };
+    }
+  }
+
+  // 2. Who are you / What are you
+  if (clean.includes('who are you') || clean.includes('what are you') || clean.includes('introduce yourself') || clean.includes('about yourself') || clean.includes('who made you') || clean.includes('who created you')) {
+    return {
+      detectedProblem: '',
+      solutionMarkdown: `🤖 **About EngiMath AI**
+
+I am **EngiMath AI**, an intelligent academic engineering mathematics tutor designed for university engineering students (SPPU Pune, Mumbai University, VTU Belagavi, Anna University, and other technical boards).
+
+- ⚡ **Powered by:** Google AI & Gemini 2.5 Flash Multimodal Vision
+- 🎓 **Curriculum:** 1st Year (FE) through Final Year (BE / GATE)
+- 🌐 **Supported Languages:** English, Hindi, and Marathi
+- 📊 **Capabilities:** Real-time handwritten math OCR, PDF parsing, publication-grade KaTeX derivations, formula bank, and voice synthesis.
+
+Feel free to paste an equation, type a problem, or upload an image!`,
+      spokenSummary: 'I am EngiMath AI, an intelligent engineering mathematics tutor powered by Google AI.'
+    };
+  }
+
+  // 3. What can you do / Help / Features
+  if (clean.includes('what can you do') || clean.includes('how can you help') || clean === 'help' || clean.includes('how to use') || clean.includes('features') || clean.includes('what do you do')) {
+    return {
+      detectedProblem: '',
+      solutionMarkdown: `💡 **EngiMath AI Features & Quick Guide**
+
+Here is everything you can do on this platform:
+
+1. **Ask Any Math Question**: Type directly in the bottom input bar (e.g. differential equations, matrices, integrals, Laplace).
+2. **Photo & Handwritten OCR**: Click the paperclip (\`📎\`) button to upload a photo of your textbook or handwritten assignment.
+3. **PDF Assignment Solver**: Upload a complete multi-question PDF paper. Every question is extracted and solved in order.
+4. **Formulas Hub**: Switch to the **Formulas Hub** tab for 150+ cheat-sheets with copyable LaTeX and 1-click PDF export.
+5. **Semester Notes**: Switch to **Semester Notes** for complete theory, algorithms, and worked university examples.
+6. **Voice Synthesis**: Click **🔊 Play Voice** under any solution to hear mathematical intuition spoken out loud.
+
+Ready to start? Simply type your question below!`,
+      spokenSummary: 'You can type any math question, upload photos or PDF papers, and get step-by-step solutions with voice explanations.'
+    };
+  }
+
+  // 4. Courtesy / Thanks
+  if (/^(thanks|thank you|thx|thank u|ty|appreciate it)$/.test(clean) || clean.startsWith('thank you') || clean.startsWith('thanks')) {
+    return {
+      detectedProblem: '',
+      solutionMarkdown: `😊 **You're very welcome!**
+
+Best of luck with your engineering studies! Whenever you run into tough integrals, differential equations, or matrices, feel free to ask. 
+
+Have more questions? Keep them coming!`,
+      spokenSummary: 'You are very welcome! Best of luck with your engineering studies.'
+    };
+  }
+
+  // 5. Day greetings
+  if (clean.includes('good morning') || clean.includes('good afternoon') || clean.includes('good evening') || clean.includes('good night')) {
+    const greeting = clean.includes('morning') ? 'Good morning!' : (clean.includes('afternoon') ? 'Good afternoon!' : (clean.includes('night') ? 'Good night!' : 'Good evening!'));
+    return {
+      detectedProblem: '',
+      solutionMarkdown: `☀️ **${greeting}**
+
+Welcome to your study session with EngiMath AI. What engineering mathematics topic are you working on today?`,
+      spokenSummary: `${greeting} Welcome to EngiMath AI. What problem can I help you solve today?`
+    };
+  }
+
+  // 6. Basic arithmetic calculations (e.g. 2 + 2, 15 * 4, 100 / 5)
+  const simpleCalc = query.match(/^\s*(\d+(?:\.\d+)?)\s*([\+\-\*\/])\s*(\d+(?:\.\d+)?)\s*\=?\s*$/);
+  if (simpleCalc) {
+    const a = parseFloat(simpleCalc[1]);
+    const op = simpleCalc[2];
+    const b = parseFloat(simpleCalc[3]);
+    let ans = 0;
+    if (op === '+') ans = a + b;
+    else if (op === '-') ans = a - b;
+    else if (op === '*') ans = a * b;
+    else if (op === '/') ans = b !== 0 ? (a / b) : 'Undefined (Division by zero)';
+    return {
+      detectedProblem: query,
+      solutionMarkdown: `### 🔢 Basic Arithmetic
+$$${a} ${op === '*' ? '\\times' : (op === '/' ? '\\div' : op)} ${b} = \\mathbf{${ans}}$$
+
+$$\\boxed{${ans}}`,
+      spokenSummary: `The answer to ${a} ${op} ${b} is ${ans}.`
+    };
+  }
+
+  return null;
+}
+
 function generateClientMathSolution(userPrompt, year, topic, language) {
   const query = (userPrompt || topic || 'Engineering Mathematics').trim();
   const lower = query.toLowerCase();
+
+  // Check conversational query (hi, hello, help, who are you, basic arithmetic)
+  const conversationalResponse = handleConversationalQuery(query, language);
+  if (conversationalResponse) {
+    return conversationalResponse;
+  }
 
   // Multi-question detection
   let rawQuestions = query.split(/\n(?=(?:Q(?:uestion)?\s*\d+|^\d+[\.\)]|^\([a-z]\)))/gim)
