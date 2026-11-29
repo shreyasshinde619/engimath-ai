@@ -417,20 +417,28 @@
             <p>Connected to Google AI. Upload a photo of your textbook question, upload an exam PDF assignment, or type any math problem below.</p>
 
             <div class="chatgpt-prompt-cards">
-              <div class="prompt-card" onclick="applySamplePrompt('Find the eigenvalues and eigenvectors of matrix [[2, 1], [1, 2]].')">
-                <div class="prompt-card-title">Matrix Eigenvalues</div>
-                <div class="prompt-card-sub">Find characteristic roots and modal matrix</div>
+              <div class="prompt-card" onclick="applySamplePrompt('Solve the system of linear equations: x + y + z = 6; 2x - y + z = 3; x + 2y - z = 2.')">
+                <div class="prompt-card-title">Module 1: Linear Systems (AX = B)</div>
+                <div class="prompt-card-sub">Echelon form, Rank, and Rouché-Capelli consistency</div>
               </div>
-              <div class="prompt-card" onclick="applySamplePrompt('Solve the differential equation (D^2 + 5D + 6)y = e^(2x).')">
-                <div class="prompt-card-title">Differential Equations</div>
-                <div class="prompt-card-sub">Find Complementary Function & Particular Integral</div>
+              <div class="prompt-card" onclick="applySamplePrompt('Find the eigenvalues and eigenvectors of matrix [[4, 1], [2, 3]].')">
+                <div class="prompt-card-title">Module 2: Eigenvalues & Cayley-Hamilton</div>
+                <div class="prompt-card-sub">Characteristic roots, modal vectors, and A^(-1)</div>
               </div>
-              <div class="prompt-card" onclick="applySamplePrompt('Find the Laplace transform of f(t) = t^2 * e^(3t) * sin(2t).')">
-                <div class="prompt-card-title">Laplace Transform</div>
-                <div class="prompt-card-sub">Apply First Shifting & Frequency Derivative theorem</div>
+              <div class="prompt-card" onclick="applySamplePrompt('Find the extreme values of f(x, y) = x^3 + y^3 - 3xy.')">
+                <div class="prompt-card-title">Module 3: Maxima & Minima / Euler</div>
+                <div class="prompt-card-sub">Stationary points, saddle points, and Δ = rt - s^2</div>
+              </div>
+              <div class="prompt-card" onclick="applySamplePrompt('Solve the differential equation (D^2 - 3D + 2)y = e^(3x).')">
+                <div class="prompt-card-title">Module 7: Higher-Order ODE</div>
+                <div class="prompt-card-sub">Complementary Function & Particular Integral</div>
+              </div>
+              <div class="prompt-card" onclick="applySamplePrompt('Solve initial value problem: y\'\' + y = 0, given y(0) = 1, y\'(0) = 0 using Laplace transform.')">
+                <div class="prompt-card-title">Module 8: Laplace Initial Value Problems</div>
+                <div class="prompt-card-sub">Algebraic s-domain solution and inverse transform</div>
               </div>
               <div class="prompt-card" onclick="applySamplePrompt('Verify Gauss Divergence Theorem for vector field F = 4x i - 2y^2 j + z^2 k.')">
-                <div class="prompt-card-title">Vector Calculus</div>
+                <div class="prompt-card-title">Module 6: Vector Gauss Divergence</div>
                 <div class="prompt-card-sub">Evaluate volume and closed surface flux integral</div>
               </div>
             </div>
@@ -486,13 +494,21 @@
         </div>
 
         <div class="filter-pills-bar" id="formula-category-chips">
-          <button class="filter-pill active" onclick="filterFormulas('all')">All</button>
-          <button class="filter-pill" onclick="filterFormulas('laplace')">Laplace</button>
-          <button class="filter-pill" onclick="filterFormulas('fourier')">Fourier</button>
-          <button class="filter-pill" onclick="filterFormulas('matrices')">Matrices</button>
+          <button class="filter-pill active" onclick="filterFormulas('all')">All (15 Modules)</button>
+          <button class="filter-pill" onclick="filterFormulas('matrices')">Matrices & Rank</button>
+          <button class="filter-pill" onclick="filterFormulas('eigenvalues')">Eigenvalues</button>
+          <button class="filter-pill" onclick="filterFormulas('calculus')">Partial Diff & Maxima</button>
+          <button class="filter-pill" onclick="filterFormulas('series')">Taylor & Limits</button>
           <button class="filter-pill" onclick="filterFormulas('ode')">Differential Equations</button>
           <button class="filter-pill" onclick="filterFormulas('vector')">Vector Calculus</button>
+          <button class="filter-pill" onclick="filterFormulas('laplace')">Laplace</button>
+          <button class="filter-pill" onclick="filterFormulas('fourier')">Fourier</button>
+          <button class="filter-pill" onclick="filterFormulas('complex')">Complex Analysis</button>
+          <button class="filter-pill" onclick="filterFormulas('pde')">PDEs</button>
+          <button class="filter-pill" onclick="filterFormulas('numerical')">Numerical Methods</button>
           <button class="filter-pill" onclick="filterFormulas('probability')">Probability</button>
+          <button class="filter-pill" onclick="filterFormulas('discrete')">Discrete Math</button>
+          <button class="filter-pill" onclick="filterFormulas('optimization')">Z-Transforms & LPP</button>
         </div>
 
         <div class="formulas-cards-grid" id="formulas-grid"></div>
